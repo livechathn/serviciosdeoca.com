@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Conecta tu cliente MCP con FRIDAY, la inteligencia artificial de tu casa. Instalación, configuración y código fuente.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>FRIDAY · La IA de tu casa · Servicios de Oca</title>
+  <link rel="canonical" href="https://serviciosdeoca.com/friday/">
+  <link rel="stylesheet" href="../assets/sophie-oca-rain-v1.css?v=20261020-lean">
+  <link rel="stylesheet" href="./friday.css">
+  <script src="../assets/sophie-oca-fireball-v2.js?v=3" defer></script>
+</head>
+<body class="light">
+  <div class="oca-solar" aria-hidden="true"><canvas class="oca-glyph-fireball"></canvas></div>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="friday-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="../">Servicios de Oca</a>
+      <nav aria-label="En esta página"><a href="#instalar">Instalar</a><a href="#seguridad">Seguridad</a><a href="#archivos">Archivos</a></nav>
+    </div>
+  </header>
+
+  <main id="contenido" class="wrap">
+    <header class="friday-hero">
+      <p class="label">Domótica · Cliente MCP</p>
+      <h1>FRIDAY<span>.</span></h1>
+      <h2>La IA de tu casa.</h2>
+      <p>Conecta tu asistente de IA al servidor FRIDAY que Servicios de Oca configura para ti. El cliente público funciona por MCP con tu URL y tu API key.</p>
+      <a class="primary" href="#instalar">Instalar el cliente <span aria-hidden="true">↓</span></a>
+    </header>
+
+    <div class="layout">
+      <div class="steps">
+        <section class="panel" id="instalar" aria-labelledby="install-title">
+          <h2 id="install-title">Instalación en una línea</h2>
+          <p>Requiere Python 3.9 o posterior, <code>curl</code> y <code>shasum</code> o <code>sha256sum</code>.</p>
+          <pre tabindex="0"><code>curl -fsSL https://serviciosdeoca.com/friday/install.sh | sh</code></pre>
+          <p>El script comprueba el SHA-256 de <code>friday_mcp.py</code> antes de instalarlo en tu carpeta de usuario. Al final imprime la configuración para Claude Code, Claude Desktop y OpenCode.</p>
+          <a href="./install.sh" download>Descargar el instalador ↗</a>
+        </section>
+
+        <section class="panel" id="credencial" aria-labelledby="credential-title">
+          <h2 id="credential-title">Guarda tu API key</h2>
+          <p>Servicios de Oca entrega una clave y la URL HTTPS del servidor a cada cliente. Para guardar la clave desde una terminal, ejecuta el instalador en modo interactivo y pégala cuando la solicite.</p>
+          <pre tabindex="0"><code>curl -fsSLo friday-install.sh https://serviciosdeoca.com/friday/install.sh
+sh friday-install.sh --key-stdin</code></pre>
+          <p>La clave queda en <code>~/.config/friday/api_key</code> con permiso <code>600</code>. Si el archivo ya existe, el instalador lo conserva. Usa la URL que recibiste como <code>FRIDAY_URL</code> en el bloque de configuración de tu cliente MCP.</p>
+          <a href="./README.md" download>Descargar la guía de configuración ↗</a>
+        </section>
+
+        <section class="panel" id="seguridad" aria-labelledby="security-title">
+          <h2 id="security-title">Cómo protege tu acceso</h2>
+          <ul class="security-list">
+            <li>La clave autentica la conexión y queda fuera de los argumentos de las herramientas, las respuestas y los registros.</li>
+            <li>El cliente usa HTTPS. HTTP se admite únicamente en loopback. La autorización se mantiene en el host configurado.</li>
+            <li>Los archivos locales pasan por una lista de directorios permitidos. El cliente comprueba las rutas resueltas, descarta archivos sensibles y aplica límites de tamaño.</li>
+            <li>Las imágenes por URL requieren HTTPS en el puerto 443. El cliente rechaza redirecciones y direcciones privadas, y limita la descarga a 10 MB.</li>
+            <li>La interfaz MCP valida los argumentos y ejecuta las herramientas mediante solicitudes al servidor. El cliente carece de intérprete de comandos y de ejecución de subprocesos.</li>
+          </ul>
+        </section>
+      </div>
+
+      <aside class="panel files" id="archivos" aria-labelledby="files-title">
+        <p class="label">1.0.0 · MIT</p>
+        <h2 id="files-title">Archivos de la versión</h2>
+        <ul>
+          <li><a href="./install.sh" download>install.sh</a><span>Instalador</span></li>
+          <li><a href="./friday_mcp.py" download>friday_mcp.py</a><span>Cliente MCP</span></li>
+          <li><a href="./README.md" download>README.md</a><span>Configuración y seguridad</span></li>
+          <li><a href="./LICENSE" download>LICENSE</a><span>Licencia MIT</span></li>
+          <li><a href="./SHA256SUMS" download>SHA256SUMS</a><span>Huellas SHA-256</span></li>
+        </ul>
+        <h3>Verifica las huellas</h3>
+        <p>Descarga los cinco archivos en una misma carpeta y ejecuta:</p>
+        <pre tabindex="0"><code>shasum -a 256 -c SHA256SUMS</code></pre>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="wrap friday-footer"><a href="../">Servicios de Oca</a><span>FRIDAY MCP · 1.0.0</span></footer>
+</body>
+</html>
