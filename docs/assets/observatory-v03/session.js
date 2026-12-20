@@ -8,7 +8,17 @@
   });
   function resolve(host){if(!Object.hasOwn(API,host))throw Object.assign(Error('Abre este acceso desde el dominio del sitio. La vista local no inicia sesiones.'),{code:'unsupported_host'});return API[host];}
   function allowed(data){return data?.member===true||Array.isArray(data?.roles)&&data.roles.some(r=>r==='owner'||r==='admin'||typeof r==='string'&&r.startsWith('client:'));}
-  function safeNext(value,root,fallback){try{const site=new URL(root),url=new URL(value||fallback,site);if(url.origin!==site.origin||!url.pathname.startsWith(site.pathname)||url.username||url.password||url.search||url.hash)return new URL(fallback,site).href;const relative=url.pathname.slice(site.pathname.length);if(/^(?:login|portal)(?:\/|$)/.test(relative)||relative.includes('\\'))return new URL(fallback,site).href;return url.href;}catch{return new URL(fallback,root).href;}}
+  function safeNext(value,root,fallback){
+    const site=new URL(root),defaultNext=new URL(fallback,site).href;
+    // Check raw delimiters before URL can normalize them away.
+    if(typeof value!=='string'||!value||/[\\?#]/.test(value))return defaultNext;
+    try{
+      const url=new URL(value,site);
+      if(url.origin!==site.origin||!url.pathname.startsWith(site.pathname)||url.username||url.password||url.search||url.hash)return defaultNext;
+      const relative=url.pathname.slice(site.pathname.length);
+      return /^observatory(?:\/[a-z0-9-]+)*\/?$/i.test(relative)?url.href:defaultNext;
+    }catch{return defaultNext;}
+  }
   function message(error){
     if(error.code==='invalid_credentials')return 'Nombre o contraseña incorrectos.';
     if(error.code==='otp_expired')return 'El código expiró. Solicita uno nuevo.';
