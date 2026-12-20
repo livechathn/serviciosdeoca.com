@@ -1,393 +1,69 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Custom ARIA — Implementación y mantenimiento · Servicios de Oca</title>
-    <meta name="description" content="Su propia ARIA: implementación personalizada de un Autómata Recursivo de Inteligencias Artificiales y mantenimiento mensual con Bring Your Own API Keys. Explore nuestro showcase.">
-
-    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-
-    <meta property="og:title" content="Servicios De Oca — Soluciones Tecnológicas">
-    <meta property="og:description" content="Custom ARIA: su propio Autómata Recursivo de Inteligencias Artificiales, implementación y mantenimiento. Sus cuentas. Sus API keys.">
-    <meta property="og:image" content="https://serviciosdeoca.com/assets/og-image.jpg">
-    <meta property="og:url" content="https://serviciosdeoca.com">
-    <meta property="og:type" content="website">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Servicios De Oca — Soluciones Tecnológicas">
-    <meta name="twitter:description" content="Custom ARIA: implementación y mantenimiento de su propia ARIA con Bring Your Own API Keys.">
-    <meta name="twitter:image" content="https://serviciosdeoca.com/assets/og-image.jpg">
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Courier New', Courier, monospace;
-            min-height: 100vh;
-            overflow-x: hidden;
-            position: relative;
-            transition: background 0.6s ease, color 0.6s ease;
-        }
-
-        /* HERO */
-        .hero {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 60px 20px;
-            position: relative;
-        }
-
-        .logo {
-            font-size: 48px;
-            font-weight: 300;
-            letter-spacing: 8px;
-            text-transform: uppercase;
-            margin-bottom: 15px;
-            transition: all 0.6s ease;
-        }
-
-        .tagline {
-            font-size: 12px;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-            opacity: 0.5;
-            transition: opacity 0.6s ease;
-            margin-bottom: 10px;
-        }
-
-        .tagline-sub {
-            font-size: 11px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            opacity: 0.35;
-            transition: opacity 0.6s ease;
-        }
-
-        body.dark .tagline { opacity: 0.5; }
-        body.light .tagline { opacity: 0.4; }
-        body.dark .tagline-sub { opacity: 0.35; }
-        body.light .tagline-sub { opacity: 0.3; }
-
-        /* SERVICES SECTION */
-        .services-section {
-            padding: 80px 20px 100px;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        .section-title {
-            font-size: 14px;
-            letter-spacing: 4px;
-            text-transform: uppercase;
-            text-align: center;
-            margin-bottom: 60px;
-            opacity: 0.5;
-            transition: opacity 0.6s ease;
-        }
-
-        .services-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 30px;
-        }
-
-        .service-card {
-            border: 1px solid;
-            padding: 40px 30px;
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
-            overflow: hidden;
-            cursor: default;
-        }
-
-        body.dark .service-card {
-            border-color: #333;
-            background: rgba(0, 0, 0, 0.4);
-        }
-
-        body.light .service-card {
-            border-color: rgba(0, 0, 0, 0.12);
-            background: rgba(255, 255, 255, 0.6);
-        }
-
-        .service-card:hover {
-            transform: translateY(-8px);
-        }
-
-        body.dark .service-card:hover {
-            border-color: var(--card-accent);
-            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4), 0 0 30px var(--card-glow);
-        }
-
-        body.light .service-card:hover {
-            border-color: var(--card-accent);
-            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.1), 0 0 30px var(--card-glow-light);
-        }
-
-        .service-icon {
-            font-size: 36px;
-            margin-bottom: 20px;
-            display: block;
-        }
-
-        .service-title {
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-            margin-bottom: 15px;
-            transition: color 0.4s ease;
-        }
-
-        .service-card:hover .service-title {
-            color: var(--card-accent);
-        }
-
-        .service-desc {
-            font-size: 12px;
-            line-height: 1.8;
-            opacity: 0.6;
-            transition: opacity 0.4s ease;
-        }
-
-        .service-card:hover .service-desc {
-            opacity: 0.85;
-        }
-
-        .service-tag {
-            display: inline-block;
-            margin-top: 20px;
-            padding: 4px 12px;
-            font-size: 9px;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            border: 1px solid;
-            transition: all 0.4s ease;
-        }
-
-        .service-tag.corporativo {
-            --tag-color: #2563eb;
-        }
-
-        .service-tag.ai {
-            --tag-color: #9d00ff;
-        }
-
-        .service-tag.infra {
-            --tag-color: #10b981;
-        }
-
-        .service-tag.security {
-            --tag-color: #ff6600;
-        }
-
-        body.dark .service-tag {
-            border-color: var(--tag-color);
-            color: var(--tag-color);
-        }
-
-        body.light .service-tag {
-            border-color: var(--tag-color);
-            color: var(--tag-color);
-        }
-
-        /* CARD ACCENT COLORS */
-        .service-card:nth-child(1) { --card-accent: #2563eb; --card-glow: rgba(37, 99, 235, 0.3); --card-glow-light: rgba(37, 99, 235, 0.15); }
-        .service-card:nth-child(2) { --card-accent: #9d00ff; --card-glow: rgba(157, 0, 255, 0.3); --card-glow-light: rgba(157, 0, 255, 0.15); }
-        .service-card:nth-child(3) { --card-accent: #00d4ff; --card-glow: rgba(0, 212, 255, 0.3); --card-glow-light: rgba(0, 212, 255, 0.15); }
-        .service-card:nth-child(4) { --card-accent: #ff6600; --card-glow: rgba(255, 102, 0, 0.3); --card-glow-light: rgba(255, 102, 0, 0.15); }
-        .service-card:nth-child(5) { --card-accent: #10b981; --card-glow: rgba(16, 185, 129, 0.3); --card-glow-light: rgba(16, 185, 129, 0.15); }
-        .service-card:nth-child(6) { --card-accent: #ff0066; --card-glow: rgba(255, 0, 102, 0.3); --card-glow-light: rgba(255, 0, 102, 0.15); }
-        .service-card:nth-child(7) { --card-accent: #2563eb; --card-glow: rgba(37, 99, 235, 0.3); --card-glow-light: rgba(37, 99, 235, 0.15); }
-        .service-card:nth-child(8) { --card-accent: #9d00ff; --card-glow: rgba(157, 0, 255, 0.3); --card-glow-light: rgba(157, 0, 255, 0.15); }
-        .service-card:nth-child(9) { --card-accent: #ff0066; --card-glow: rgba(255, 0, 102, 0.3); --card-glow-light: rgba(255, 0, 102, 0.15); }
-
-        /* FOOTER */
-        .footer {
-            padding: 40px 20px;
-            text-align: center;
-            font-size: 11px;
-            letter-spacing: 2px;
-            opacity: 0.3;
-            text-transform: uppercase;
-            transition: all 0.6s ease;
-            border-top: 1px solid;
-        }
-
-        body.dark .footer {
-            border-color: #222;
-        }
-
-        body.light .footer {
-            border-color: rgba(0, 0, 0, 0.08);
-        }
-
-        /* MOBILE */
-        @media (max-width: 768px) {
-            .logo {
-                font-size: 28px;
-                letter-spacing: 5px;
-            }
-
-            .tagline {
-                font-size: 10px;
-            }
-
-            .services-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .service-card {
-                padding: 30px 24px;
-            }
-        }
-    </style>
-    <link rel="stylesheet" href="assets/CODEX-oca-aria-v1.css">
-
-<link rel="stylesheet" href="assets/sophie-monochrome-v1.css">
-<style>
-    /* Launch artwork is the sole color treatment on this page section. */
-    .mvp-news {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 28px 20px 92px;
-        scroll-margin-top: 110px;
-    }
-    .mvp-news .news-eyebrow {
-        margin-bottom: 18px;
-        color: var(--muted);
-        font-size: 10px;
-        letter-spacing: 3px;
-        text-transform: uppercase;
-    }
-    .mvp-news-card {
-        position: relative;
-        display: flex;
-        align-items: center;
-        min-height: 420px;
-        aspect-ratio: 1672 / 941;
-        overflow: hidden;
-        border: 1px solid var(--line);
-        background: #000;
-        isolation: isolate;
-    }
-    .mvp-news-art,
-    .mvp-news-art::after,
-    .mvp-news-art img { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .mvp-news-art img { display: block; object-fit: cover; }
-    .mvp-news-art::after {
-        content: '';
-        background: linear-gradient(90deg, rgba(0, 0, 0, .8) 0%, rgba(0, 0, 0, .42) 42%, transparent 75%);
-    }
-    .mvp-news-copy {
-        position: relative;
-        z-index: 1;
-        width: min(55%, 570px);
-        padding: clamp(30px, 5vw, 74px);
-        color: #fff;
-    }
-    .mvp-news-copy time {
-        color: #ddd;
-        font-size: 10px;
-        letter-spacing: 1.5px;
-        text-transform: uppercase;
-    }
-    .mvp-news-copy h2 {
-        margin: 22px 0 18px;
-        color: #fff;
-        font-size: clamp(28px, 3.7vw, 48px);
-        font-weight: 400;
-        letter-spacing: -1.5px;
-        line-height: 1.12;
-        overflow-wrap: anywhere;
-    }
-    .mvp-news-copy p { max-width: 37ch; color: #e2e2e2; font-size: 13px; line-height: 1.7; }
-    .mvp-news-copy a {
-        display: inline-block;
-        margin-top: 30px;
-        padding-bottom: 6px;
-        border-bottom: 1px solid #fff;
-        color: #fff;
-        font-size: 11px;
-        letter-spacing: 1.5px;
-        text-decoration: none;
-        text-transform: uppercase;
-    }
-    .mvp-news-copy a:hover { opacity: .72; }
-    .mvp-news-copy a:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
-    @media (max-width: 700px) {
-        .mvp-news { padding-bottom: 70px; }
-        .mvp-news-card { min-height: 490px; aspect-ratio: auto; align-items: flex-end; }
-        .mvp-news-art img { object-position: 68% center; }
-        .mvp-news-art::after { background: linear-gradient(0deg, rgba(0,0,0,.96), rgba(0,0,0,.62) 52%, rgba(0,0,0,.2)); }
-        .mvp-news-copy { width: 100%; padding: 32px 26px 38px; }
-    }
-</style>
-
-<link rel="stylesheet" href="assets/sophie-eleven-v1.css">
-<link rel="stylesheet" href="assets/sophie-oca-rain-v1.css?v=20261020-lean">
-<link rel="stylesheet" href="assets/package-offers.css?v=20261019"><link rel="stylesheet" href="assets/aria-showcase/showcase.css?v=1"><script defer src="assets/aria-showcase/presence.js?v=1"></script><link rel="stylesheet" href="assets/contact.css?v=20261020-live1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Servicios de Oca — Edificios, casas y procesos</title>
+  <meta name="description" content="Automatización para edificios de empresa, residencias de gama alta y flujos de trabajo en Honduras.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/contact.css">
+  <link rel="stylesheet" href="assets/sophie-oca-services.css">
+  <script type="module" src="assets/sophie-oca-glyphs.mjs"></script>
+  <script defer src="assets/contact.js"></script>
 </head>
-<body class="light" data-presence="aria">
-    <div class="oca-solar" aria-hidden="true"><canvas class="oca-glyph-fireball"></canvas></div>
-    <header class="oca-entry"><a href="login/" aria-label="Acceso personal con OTP">Acceso ↗</a></header>
-    <!-- HERO -->
-    <section class="hero">
-        <h1 class="logo glitch-text" data-text="SERVICIOS DE OCA">SERVICIOS DE OCA</h1>
-        <p class="tagline">Su propia inteligencia. Sus propias reglas.</p>
-        <p class="tagline-sub">Custom ARIA · Implementación + mantenimiento · BYO API keys</p>
-        <p class="oca-intro">ARIA muestra lo que puede ser su propio Autómata Recursivo de Inteligencias Artificiales. Diseñamos su instalación, conectamos sus herramientas y mantenemos su sistema con las API keys de sus proveedores.</p>
-        <div class="oca-actions"><a class="dae-button" href="#aria">Diseñar mi ARIA ↓</a><a class="dae-button dae-secondary" href="#budget-contact">¿Cuál es su presupuesto? Conversemos.</a></div>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="shell site-head">
+    <a class="wordmark" href="./"><img src="assets/favicon.svg" width="28" height="28" alt="">Servicios de Oca</a>
+    <nav aria-label="Principal"><a href="#servicios">Servicios</a><a href="login/">Acceso ↗</a></nav>
+  </header>
+  <main class="shell" id="contenido">
+    <!-- Textos de servicio provisionales para revisión editorial. -->
+    <section class="hero" aria-labelledby="titulo">
+      <div class="hero-copy">
+        <p class="eyebrow">Automatización / Honduras</p>
+        <h1 id="titulo">Servicios<br>de Oca<span>.</span></h1>
+        <p class="lede">Automatización para edificios de empresa, casas y apartamentos, y procesos de trabajo.</p>
+        <a class="button" href="#servicios">Explorar servicios <span aria-hidden="true">↓</span></a>
+      </div>
+      <figure class="plate" aria-hidden="true">
+        <div class="drawing"><span class="fallback">▦</span><canvas data-glyph="edificios"></canvas></div>
+        <figcaption><span>Servicios de Oca</span><span>01 / 02 / 03</span></figcaption>
+      </figure>
     </section>
-
-    <main>
-    <section class="aria-showcase eleven-intro" id="aria-showcase" aria-labelledby="aria-showcase-title"><div class="aria-showcase-entity"><canvas class="presence-canvas" role="img" aria-label="Entidad ARIA animada: una piel de caracteres rojos y violetas que respira"></canvas></div><div class="eleven-copy"><p class="eleven-label">ARIA / Showcase interactivo</p><h2 id="aria-showcase-title">Una presencia.<br>Su punto de partida.</h2><p>Una entidad de caracteres que respira, gira y toma forma. Explore la experiencia de nuestra ARIA antes de imaginar la suya.</p><p>Este es nuestro showcase, no una cuenta de acceso a un sistema del cliente.</p><a class="eleven-link" href="https://aria.serviciosdeoca.com/">Entrar a ARIA ↗</a></div></section>
-
-    <section class="eleven-intro" aria-labelledby="eleven-title">
-        <div class="eleven-copy"><p class="eleven-label">ARIS / Edición profesional</p><h2 id="eleven-title">ARIS.<br>Una presencia propia.</h2><p>ARIA es el punto de partida. ARIS es nuestra edición profesional: una identidad propia, herramientas conectadas y un sistema implementado on-site, en las instalaciones del cliente, diseñado para su operación.</p><p><strong>Eleven representa la dirección visual de ARIS. La ilustración es arte conceptual.</strong></p><a class="eleven-link" href="eleven/">Explorar el arte de ARIS →</a></div>
-        <a href="eleven/" aria-label="Ver el arte de ARIS, representado por Eleven"><img src="eleven/art/sophie-eleven-01-trono-frio.png" alt="Eleven en su trono de fuego blanco frío, rodeada de terminales flotantes y su hada violeta" width="1672" height="941" loading="lazy"></a>
+    <section id="servicios" aria-labelledby="servicios-titulo">
+      <header class="editorial section-head"><p class="eyebrow">01—03 / Servicios</p><h2 id="servicios-titulo">Tres ámbitos.<br>Un alcance definido.</h2></header>
+      <ol class="service-list">
+        <li><a class="service-card" href="servicios/edificios/">
+          <span class="eyebrow">01 / Empresa</span><span class="card-copy"><strong>FRIDAY</strong><span>Edificios inteligentes y automatización empresarial</span><small>Integración de equipos del edificio, según el alcance del proyecto.</small></span><span class="card-glyph" aria-hidden="true">▦</span><span class="card-arrow" aria-hidden="true">↗</span>
+        </a></li>
+        <li><a class="service-card" id="aria" href="servicios/casa/">
+          <span class="eyebrow">02 / Residencial</span><span class="card-copy"><strong>ARIA</strong><span>Casa y apartamento inteligente</span><small>Una sola presencia de IA para residencias de gama alta.</small></span><span class="card-glyph" aria-hidden="true">◇</span><span class="card-arrow" aria-hidden="true">↗</span>
+        </a></li>
+        <li><a class="service-card" href="servicios/flujos/">
+          <span class="eyebrow">03 / Operaciones</span><span class="card-copy"><strong>ARIS</strong><span>Automatización de flujos de trabajo</span><small>Cotizaciones, documentos y otros procesos con revisión humana.</small></span><span class="card-glyph" aria-hidden="true">⇢</span><span class="card-arrow" aria-hidden="true">↗</span>
+        </a></li>
+      </ol>
     </section>
-    <section class="mvp-news" id="noticias" aria-labelledby="mvp-news-title">
-        <p class="news-eyebrow">Noticias / FRIDAY · V1.0 MVP</p>
-        <article class="mvp-news-card">
-            <div class="mvp-news-art" aria-hidden="true">
-                <img src="assets/sophie-ouija-mvp-v01.webp" alt="" width="1672" height="941" loading="lazy">
-            </div>
-            <div class="mvp-news-copy">
-                <time datetime="2026-10-05T20:50:00-06:00">5 de octubre de 2026 · 8:50 p. m. · Honduras</time>
-                <h2 id="mvp-news-title">FRIDAY</h2>
-                <p>Voz, inteligencia artificial y presencia en pantalla: FRIDAY entra oficialmente en su primera versión experimental. Es un sistema a implementar on-site, en las instalaciones del cliente, integrado con su infraestructura y operación.</p>
-                <p class="mvp-note"><strong>MVP = Most Valuable Product.</strong></p>
-                <a href="observatory/demo/">Conoce FRIDAY <span aria-hidden="true">↗</span></a>
-            </div>
-        </article>
+    <section class="editorial" aria-labelledby="aliados">
+      <p class="eyebrow">Aliados / Alcance</p>
+      <div><h2 id="aliados">Trabajamos con expertos locales</h2><p>Para supresión de incendios recomendamos empresas locales expertas y certificadas. Ellas diseñan, instalan y certifican el sistema. Servicios de Oca solo integra su comunicación con el edificio.</p></div>
     </section>
-
-    <section class="package-offers oca-packages" id="aria" aria-labelledby="aria-heading"><span id="planes"></span><header><p class="package-kicker">Su implementación / Tres escalas</p><h2 id="aria-heading">ARIA. ARIS. F.R.I.D.A.Y.</h2><p>Nuestra ARIA es un showcase. La suya será una instalación propia: sus cuentas, sus API keys y un alcance acordado.</p></header><div class="package-grid"><article class="package-card"><p class="package-kicker">01 / Entrada</p><h3>ARIA</h3><p>Su primer Autómata Recursivo de Inteligencias Artificiales, con un alcance concreto y cuentas propias.</p><ul><li>Configuración de un flujo de trabajo acordado</li><li>Conexión de proveedores con sus API keys</li><li>Documentación y mantenimiento programado</li></ul><div class="package-price"><strong>Desde US$499</strong><span>implementación inicial</span><strong>Desde US$299/mes</strong></div><a class="package-contact" href="#budget-contact">Conversemos ↗</a></article><article class="package-card"><p class="package-kicker">02 / Profesional</p><h3>ARIS</h3><p>Un sistema implementado on-site, en las instalaciones del cliente, para conectar herramientas, procesos y presencia digital.</p><ul><li>Integraciones definidas en la propuesta</li><li>Mayor presupuesto de IA e infraestructura</li><li>Actualizaciones y soporte con horas acordadas</li></ul><div class="package-price"><strong>Desde US$1,500</strong><span>implementación inicial</span><strong>Desde US$899/mes</strong></div><a class="package-contact" href="#budget-contact">Conversemos ↗</a></article><article class="package-card package-unavailable"><p class="package-kicker">03 / Avanzado · en preparación</p><h3>F.R.I.D.A.Y.</h3><p>Un sistema de mayor escala implementado on-site, en las instalaciones del cliente, según sus necesidades y capacidad requerida.</p><ul><li>Orquestación e infraestructura a medida</li><li>Integraciones y mantenimiento ampliados</li><li>Disponibilidad y alcance por confirmar</li></ul><div class="package-price"><strong>Contáctenos</strong><span>Alcance y presupuesto a medida · próximamente</span></div><a class="package-contact" href="#budget-contact">Consultar disponibilidad ↗</a></article></div><p class="package-note">Precios desde, en USD. Implementación y mensualidad se cobran por separado. La propuesta detalla mantenimiento, horas de soporte y presupuesto limitado de IA y servidor; no ofrece consumo ilimitado. En modalidad BYO, los pagos directos a proveedores se desglosan y se descuentan del total acordado, sin duplicar cargos. ARIS y F.R.I.D.A.Y. se implementan on-site: hardware, visitas, traslado y adecuaciones se acuerdan en la propuesta y no se presumen incluidos en el precio base. Impuestos, excedentes e integraciones adicionales se cotizan antes de contratar. F.R.I.D.A.Y. está en preparación, sin contratación inmediata.</p></section>
-<section class="oca-implementation" aria-labelledby="implementation-title"><p class="dae-kicker">Implementación / Honduras</p><h2 id="implementation-title">En su operación.<br>Con sus herramientas.</h2><p>Acordamos un flujo de trabajo, conectamos las fuentes autorizadas y documentamos su uso y mantenimiento. ARIS y F.R.I.D.A.Y. se implementan on-site; hardware, visitas e integraciones se cotizan según el alcance.</p></section>
-    <section class="oca-budget-contact public-contact contact-oca" id="budget-contact" aria-labelledby="budget-contact-title">
-        <p class="dae-kicker">Conversación / Alcance a medida</p>
-        <h2 id="budget-contact-title">¿Cuál es su presupuesto? Conversemos.</h2>
-        <p>Cuéntenos qué quiere lograr y el presupuesto que tiene en mente. Acordaremos el alcance antes de hablar de una propuesta.</p>
-        <form data-contact-form lang="es"><label>Nombre<input name="name" type="text" maxlength="120" required autocomplete="name"></label><label>Correo electrónico<input name="email" type="email" maxlength="254" required autocomplete="email"></label><label>Área de interés<select name="product" required><option value="servicios">Servicios</option><option value="cotizacion">Cotización</option><option value="otro">Otro</option></select></label><label>Presupuesto (opcional)<input name="budget" type="text" maxlength="120"  autocomplete="off"></label><label class="wide">Mensaje<textarea name="message" rows="5" minlength="10" maxlength="4000" required></textarea></label><label class="wide consent"><input type="checkbox" name="consent" required><span>Autorizo el uso de estos datos para responder a mi consulta. No enviaré contraseñas ni información confidencial.</span></label><button type="submit">Enviar consulta</button><p class="wide" role="status" aria-live="polite"></p><noscript>Active JavaScript para enviar esta consulta.</noscript></form>
+    <section class="public-contact contact-oca" id="budget-contact" aria-labelledby="budget-contact-title">
+      <p class="eyebrow">Conversación / Alcance a medida</p>
+      <h2 id="budget-contact-title">¿Cuál es su presupuesto? Conversemos.</h2>
+      <p>Cuéntenos qué quiere lograr y el presupuesto que tiene en mente. Acordaremos el alcance antes de hablar de una propuesta.</p>
+      <form data-contact-form lang="es" method="post">
+        <label>Nombre<input name="name" type="text" maxlength="120" required autocomplete="name"></label>
+        <label>Correo electrónico<input name="email" type="email" maxlength="254" required autocomplete="email"></label>
+        <label>Área de interés<select name="product" required><option value="servicios">Servicios</option><option value="cotizacion">Cotización</option><option value="otro">Otro</option></select></label>
+        <label>Presupuesto (opcional)<input name="budget" type="text" maxlength="120" autocomplete="off"></label>
+        <label class="wide">Mensaje<textarea name="message" rows="5" minlength="10" maxlength="4000" required></textarea></label>
+        <label class="wide consent"><input type="checkbox" name="consent" required><span>Autorizo el uso de estos datos para responder a mi consulta. No enviaré contraseñas ni información confidencial.</span></label>
+        <button type="submit">Enviar consulta</button><p class="wide" role="status" aria-live="polite"></p><noscript>Active JavaScript para enviar esta consulta.</noscript>
+      </form>
     </section>
-
-    </main>
-    <!-- FOOTER -->
-    <footer class="footer">
-        &copy; 2026 Servicios de Oca &mdash; Honduras
-    </footer>
-
-
-    <script src="assets/sophie-oca-fireball-v2.js?v=3" defer></script>
-<script src="assets/contact.js?v=20261020-live1" defer></script>
+  </main>
+  <footer class="shell site-foot">© 2026 Servicios de Oca — Honduras</footer>
 </body>
 </html>
