@@ -11,7 +11,7 @@ const brands = ['FRIDAY', 'ARIA', 'ARIS'];
 test('portada enlaza los servicios en el orden aprobado', () => {
   const home = load('index.html');
   assert.deepEqual([...home.matchAll(/href="servicios\/([^/]+)\/"/g)].map(m => m[1]), routes);
-  assert.match(home, /Trabajamos con expertos locales/);
+  assert.doesNotMatch(home, /Trabajamos con expertos locales|incendios/i);
   assert.match(home, /¿Cuál es su presupuesto\? Conversemos\./);
   assert.match(home, /<form\b[^>]*data-contact-form/);
 });
@@ -26,11 +26,11 @@ test('cada servicio es HTML en español y ofrece volver o contactar', () => {
   });
 });
 
-test('incendios: queda explícita la separación de responsabilidades', () => {
+test('edificios se centra en automatización e integración con IA', () => {
   const page = load('servicios/edificios/index.html');
-  assert.match(page, /Solo integramos la comunicación/);
-  assert.match(page, /expertos locales certificados/);
-  assert.match(page, /No diseñamos, instalamos ni certificamos/);
+  assert.match(page, /Automatización de edificios e integración con IA/);
+  assert.match(page, /CCTV.*control de acceso.*iluminación.*HVAC/i);
+  assert.doesNotMatch(page, /incendios/i);
 });
 
 test('el enlace existente desde Eleven llega a la tarjeta residencial de ARIA', () => {
