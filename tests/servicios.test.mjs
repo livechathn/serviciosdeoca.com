@@ -42,11 +42,21 @@ test('los datos de contacto no pasan a la URL sin JavaScript', () => {
   assert.match(load('index.html'), /<form\b(?=[^>]*\bdata-contact-form)(?=[^>]*\bmethod="post")[^>]*>/);
 });
 
+test('el pie recupera los tres destinos sin competir con los servicios', () => {
+  const footer = load('index.html').match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0];
+  assert.ok(footer);
+  assert.match(footer, /<nav aria-label="Explorar Servicios de Oca">/);
+  assert.deepEqual([...footer.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [
+    'eleven/', 'https://aria.serviciosdeoca.com/', 'observatory/demo/',
+  ]);
+});
+
 test('rutas locales válidas, sin promocionar instalador ni usar imágenes aparte del emblema', () => {
   for (const file of ['index.html', ...routes.map(r => `servicios/${r}/index.html`)]) {
     const html = load(file);
     assert.doesNotMatch(html, /(?:href|src)="[^"]*(?:friday|aria)\//i);
     for (const [, value] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (file === 'index.html' && value === 'https://aria.serviciosdeoca.com/') continue;
       assert.doesNotMatch(value, /^(?:\/|https?:)/);
       const [path, fragment] = value.split('#');
       const target = resolve(docs, dirname(file), path.split('?')[0] || '');
