@@ -2,34 +2,42 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Servicios de Oca — Edificios, casas y procesos</title>
   <meta name="description" content="Automatización para edificios de empresa, residencias de gama alta y flujos de trabajo en Honduras.">
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/contact.css">
+  <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="assets/sophie-oca-services.css">
-  <script type="module" src="assets/sophie-oca-glyphs.mjs"></script>
-  <script defer src="assets/contact.js"></script>
+  <link rel="stylesheet" href="assets/CODEX-oca-aria-v1.css">
+  <link rel="stylesheet" href="assets/sophie-monochrome-v1.css">
+  <link rel="stylesheet" href="assets/sophie-eleven-v1.css">
+  <link rel="stylesheet" href="assets/sophie-oca-rain-v1.css">
+  <link rel="stylesheet" href="assets/aria-showcase/showcase.css">
+  <link rel="stylesheet" href="assets/sophie-oca-restoration.css">
+  <script defer src="assets/sophie-oca-fireball-v2.js"></script>
+  <script defer src="assets/aria-showcase/presence.js"></script>
+
+<meta property="og:image" content="https://serviciosdeoca.com/assets/og-image.jpg">
+<meta property="og:image:alt" content="Servicios de Oca — Automatización e inteligencia artificial.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://serviciosdeoca.com/assets/og-image.jpg">
 </head>
-<body>
+<body class="light oca-restored" data-presence="aria">
+  <div class="oca-solar" aria-hidden="true"><canvas class="oca-glyph-fireball"></canvas></div>
   <a class="skip" href="#contenido">Saltar al contenido</a>
   <header class="shell site-head">
     <a class="wordmark" href="./"><img src="assets/favicon.svg" width="28" height="28" alt="">Servicios de Oca</a>
-    <nav aria-label="Principal"><a href="#servicios">Servicios</a><a href="login/">Acceso ↗</a></nav>
+    <nav aria-label="Principal"><button class="oca-motion" type="button" aria-pressed="false" hidden>Pausar animación</button><a href="#servicios">Servicios</a><a href="login/">Acceso ↗</a></nav>
   </header>
   <main class="shell" id="contenido">
     <!-- Textos de servicio provisionales para revisión editorial. -->
     <section class="hero" aria-labelledby="titulo">
       <div class="hero-copy">
         <p class="eyebrow">Automatización / Honduras</p>
-        <h1 id="titulo">Servicios<br>de Oca<span>.</span></h1>
+        <h1 id="titulo" class="logo">Servicios de Oca</h1>
         <p class="lede">Automatización para edificios de empresa, casas y apartamentos, y procesos de trabajo.</p>
-        <a class="button" href="#servicios">Explorar servicios <span aria-hidden="true">↓</span></a>
+        <a class="button dae-button" href="#servicios">Explorar servicios <span aria-hidden="true">↓</span></a>
       </div>
-      <figure class="plate" aria-hidden="true">
-        <div class="drawing"><span class="fallback">▦</span><canvas data-glyph="edificios"></canvas></div>
-        <figcaption><span>Servicios de Oca</span><span>01 / 02 / 03</span></figcaption>
-      </figure>
     </section>
     <section id="servicios" aria-labelledby="servicios-titulo">
       <header class="editorial section-head"><p class="eyebrow">01—03 / Servicios</p><h2 id="servicios-titulo">Tres ámbitos.<br>Un alcance definido.</h2></header>
@@ -45,19 +53,25 @@
         </a></li>
       </ol>
     </section>
-    <section class="public-contact contact-oca" id="budget-contact" aria-labelledby="budget-contact-title">
-      <p class="eyebrow">Conversación / Alcance a medida</p>
-      <h2 id="budget-contact-title">¿Cuál es su presupuesto? Conversemos.</h2>
-      <p>Cuéntenos qué quiere lograr y el presupuesto que tiene en mente. Acordaremos el alcance antes de hablar de una propuesta.</p>
-      <form data-contact-form lang="es" method="post">
-        <label>Nombre<input name="name" type="text" maxlength="120" required autocomplete="name"></label>
-        <label>Correo electrónico<input name="email" type="email" maxlength="254" required autocomplete="email"></label>
-        <label>Área de interés<select name="product" required><option value="servicios">Servicios</option><option value="cotizacion">Cotización</option><option value="otro">Otro</option></select></label>
-        <label>Presupuesto (opcional)<input name="budget" type="text" maxlength="120" autocomplete="off"></label>
-        <label class="wide">Mensaje<textarea name="message" rows="5" minlength="10" maxlength="4000" required></textarea></label>
-        <label class="wide consent"><input type="checkbox" name="consent" required><span>Autorizo el uso de estos datos para responder a mi consulta. No enviaré contraseñas ni información confidencial.</span></label>
-        <button type="submit">Enviar consulta</button><p class="wide" role="status" aria-live="polite"></p><noscript>Active JavaScript para enviar esta consulta.</noscript>
-      </form>
+    <section class="aria-showcase eleven-intro" id="aria-showcase" aria-labelledby="aria-showcase-title"><div class="aria-showcase-entity"><canvas class="presence-canvas" role="img" aria-label="Entidad ARIA animada: una piel de caracteres rojos y violetas que respira"></canvas></div><div class="eleven-copy"><p class="eleven-label">ARIA / Showcase interactivo</p><h2 id="aria-showcase-title">Una presencia.<br>Su punto de partida.</h2><p>Una entidad de caracteres que respira, gira y toma forma. Explore la experiencia de nuestra ARIA antes de imaginar la suya.</p><p>Este es nuestro showcase, no una cuenta de acceso a un sistema del cliente.</p><a class="eleven-link" href="https://aria.serviciosdeoca.com/">Entrar a ARIA ↗</a></div></section>
+    <section class="eleven-intro" aria-labelledby="oca-aris-art">
+      <div class="eleven-copy"><p class="eleven-label">ARIS / Dirección visual</p><h2 id="oca-aris-art">Una presencia propia.</h2><p>Eleven representa la dirección visual de ARIS. La ilustración es arte conceptual.</p><a class="eleven-link" href="eleven/">Explorar el arte de ARIS →</a></div>
+      <a href="eleven/"><img src="eleven/art/sophie-eleven-01-trono-frio.png" alt="Eleven en su trono de fuego blanco frío, rodeada de terminales flotantes y su hada violeta" width="1672" height="941" loading="lazy"></a>
+    </section>
+    <section class="mvp-news" id="noticias" aria-labelledby="mvp-news-title">
+        <p class="news-eyebrow">Noticias / FRIDAY · V1.0 MVP</p>
+        <article class="mvp-news-card">
+            <div class="mvp-news-art" aria-hidden="true">
+                <img src="assets/sophie-ouija-mvp-v01.webp" alt="" width="1672" height="941" loading="lazy">
+            </div>
+            <div class="mvp-news-copy">
+                <time datetime="2026-10-05T20:50:00-06:00">5 de octubre de 2026 · 8:50 p. m. · Honduras</time>
+                <h2 id="mvp-news-title">FRIDAY</h2>
+                <p>Voz, inteligencia artificial y presencia en pantalla: FRIDAY entra oficialmente en su primera versión experimental. Es un sistema a implementar on-site, en las instalaciones del cliente, integrado con su infraestructura y operación.</p>
+                <p class="mvp-note"><strong>MVP = Most Valuable Product.</strong></p>
+                <a href="observatory/demo/">Conoce FRIDAY <span aria-hidden="true">↗</span></a>
+            </div>
+        </article>
     </section>
   </main>
   <footer class="shell site-foot">

@@ -6,6 +6,9 @@
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const compact = window.matchMedia('(max-width: 700px)');
+  const control = document.querySelector('.oca-motion');
+  const paused = () => document.documentElement.hasAttribute('data-oca-paused');
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789λ{}<>/+=*';
   const colors = ['#d1092b', '#7025b6', '#a10a65', '#b82036'];
   // Rasterize each glyph/color ONCE, never lay out 900 text runs per frame.
@@ -49,7 +52,9 @@
     const unit = Math.max(width, height) * .65;
     // No per-frame arrays, sorting, font changes or save/restore stacks.
     // Translucent glyphs have no opaque surfaces needing depth sorting.
-    for (const p of particles) {
+    const count = compact.matches ? 300 : particles.length;
+    for (let i = 0; i < count; i++) {
+      const p = particles[i];
       const a = p.angle + t * p.speed;
       // Circular swirl + radial breathing: no falling columns, no vertical drift.
       const r = p.radius * (1 + .07 * Math.sin(t * .65 + p.phase));
@@ -70,11 +75,11 @@
   };
   const tick = now => {
     frame = 0;
-    if (!visible || document.hidden || motion.matches) return;
+    if (!visible || document.hidden || motion.matches || paused()) return;
     if (previous !== null) elapsed += Math.min(now - previous, 100) / 1000;
     previous = now;
     // Aim for the display cadence (up to 60 fps), not a jittery 30 fps gate.
-    if (now - last >= 1000 / 60 - 1) { draw(elapsed); last = now; }
+    if (now - last >= 1000 / (compact.matches ? 30 : 60) - 1) { draw(elapsed); last = now; }
     frame = requestAnimationFrame(tick);
   };
   const sync = () => {
@@ -82,6 +87,7 @@
     frame = 0;
     previous = null;
     if (motion.matches) draw(0);
+    else if (paused()) draw(elapsed);
     else if (visible && !document.hidden) frame = requestAnimationFrame(tick);
   };
   const resize = () => {
@@ -103,7 +109,21 @@
     sync();
   }).observe(canvas);
   document.addEventListener('visibilitychange', sync);
-  motion.addEventListener('change', sync);
+  const syncControl = () => {
+    if (control) control.hidden = motion.matches;
+    sync();
+  };
+  compact.addEventListener('change', resize);
+  document.addEventListener('oca-motion-change', sync);
+  motion.addEventListener('change', syncControl);
+  if (control) {
+    control.hidden = motion.matches;
+    control.addEventListener('click', () => {
+      const halt = document.documentElement.toggleAttribute('data-oca-paused');
+      control.setAttribute('aria-pressed', String(halt));
+      document.dispatchEvent(new Event('oca-motion-change'));
+    });
+  }
   resize();
   sync();
 })();

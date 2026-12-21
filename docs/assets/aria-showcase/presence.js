@@ -11,6 +11,7 @@
   atlas.width=cols*cell;atlas.height=Math.ceil(chars.length*3/cols)*cell;
   const ink=atlas.getContext('2d');if(!ink)return;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const paused=()=>document.documentElement.hasAttribute('data-oca-paused');
   let size=0,elapsed=0,previous=null,last=-Infinity,raf=0,visible=true,state='waiting',answerAt=-Infinity;
   const points=[];
   // Hex-like staggered lattice wrapped onto an ellipsoid: an ASCII skin.
@@ -64,13 +65,13 @@
     }ctx.globalAlpha=1;
   };
   const tick=now=>{
-    raf=0;if(document.hidden||!visible||motion.matches)return;
+    raf=0;if(document.hidden||!visible||motion.matches||paused())return;
     if(previous!==null)elapsed+=Math.min(now-previous,100)/1000;previous=now;
     if(now-last>=1000/60-1){draw(elapsed);last=now;}
     raf=requestAnimationFrame(tick);
   };
   const sync=()=>{cancelAnimationFrame(raf);raf=0;previous=null;
-    if(motion.matches)draw(0);else if(visible&&!document.hidden)raf=requestAnimationFrame(tick);};
+    if(motion.matches)draw(0);else if(paused())draw(elapsed);else if(visible&&!document.hidden)raf=requestAnimationFrame(tick);};
   document.addEventListener('presence-state',event=>{
     const next=event.detail==='working'?'pulse':event.detail==='answer'&&!aria?'answer':'waiting';
     if(next==='answer'&&state!=='answer')answerAt=elapsed;
@@ -89,6 +90,6 @@
   buildAtlas();resize();sync();
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync();}).observe(canvas);
-  document.addEventListener('visibilitychange',sync);motion.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);document.addEventListener('oca-motion-change',sync);motion.addEventListener('change',sync);
   if(document.fonts)document.fonts.ready.then(()=>{buildAtlas();draw(elapsed);});
 })();
