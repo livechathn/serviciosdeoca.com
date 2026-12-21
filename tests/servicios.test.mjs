@@ -57,6 +57,11 @@ test('rutas locales válidas, sin promocionar instalador ni usar imágenes apart
     assert.doesNotMatch(html, /(?:href|src)="[^"]*(?:friday|aria)\//i);
     for (const [, value] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (file === 'index.html' && value === 'https://aria.serviciosdeoca.com/') continue;
+      const isRootIcon = /^\/(?:favicon\.ico|assets\/(?:favicon\.svg|favicon-32\.png|apple-touch-icon\.png))$/.test(value);
+      if (isRootIcon) {
+        assert.ok(statSync(join(docs, value.slice(1))).isFile(), value);
+        continue;
+      }
       assert.doesNotMatch(value, /^(?:\/|https?:)/);
       const [path, fragment] = value.split('#');
       const target = resolve(docs, dirname(file), path.split('?')[0] || '');
