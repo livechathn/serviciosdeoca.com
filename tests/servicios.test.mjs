@@ -1,39 +1,27 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync, existsSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const docs = new URL('../docs/', import.meta.url).pathname;
 const load = path => readFileSync(join(docs, path), 'utf8');
-const routes = ['edificios', 'casa', 'flujos'];
 const brands = ['FRIDAY', 'ARIA', 'ARIS'];
 
-test('portada enlaza los servicios en el orden aprobado', () => {
+test('los tres servicios se leen en portada, sin páginas públicas separadas', () => {
   const home = load('index.html');
-  assert.deepEqual([...home.matchAll(/href="servicios\/([^/]+)\/"/g)].map(m => m[1]), routes);
-  assert.doesNotMatch(home, /Trabajamos con expertos locales|incendios/i);
+  assert.deepEqual([...home.matchAll(/<strong>(FRIDAY|ARIA|ARIS)<\/strong>/g)].map(m => m[1]), brands);
+  assert.match(home, /Edificios inteligentes y automatización empresarial/);
+  assert.doesNotMatch(home, /href="[^"]*(?:servicios\/|eleven\/|aria\/|friday\/)|aria\.serviciosdeoca\.com/i);
+  for (const path of ['aria','eleven','friday','servicios']) assert.equal(existsSync(join(docs,path)), false, path);
 });
 
-test('cada servicio es HTML en español y ofrece volver', () => {
-  routes.forEach((route, i) => {
-    const page = load(`servicios/${route}/index.html`);
-    assert.match(page, /<html lang="es"/);
-    assert.match(page, new RegExp(`>${brands[i]}<`));
-    assert.match(page, /href="\.\.\/\.\.\/"/);
-    assert.doesNotMatch(page, /#budget-contact/);
-  });
-});
-
-test('edificios se centra en automatización e integración con IA', () => {
-  const page = load('servicios/edificios/index.html');
-  assert.match(page, /Automatización de edificios e integración con IA/);
-  assert.match(page, /CCTV.*control de acceso.*iluminación.*HVAC/i);
-  assert.doesNotMatch(page, /incendios/i);
-});
-
-test('el enlace existente desde Eleven llega a la tarjeta residencial de ARIA', () => {
-  assert.match(load('eleven/index.html'), /href="\.\.\/#aria"/);
-  assert.match(load('index.html'), /<a\b(?=[^>]*\bid="aria")(?=[^>]*\bhref="servicios\/casa\/")[^>]*>/);
+test('el hero conserva el texto y clases de la portada histórica sin los CTA retirados', () => {
+  const hero = load('index.html').match(/<section class="hero">[\s\S]*?<\/section>/)?.[0];
+  assert.ok(hero);
+  assert.match(hero, /<h1 class="logo glitch-text" data-text="SERVICIOS DE OCA">SERVICIOS DE OCA<\/h1>/);
+  assert.match(hero, /Su propia inteligencia\. Sus propias reglas\./);
+  assert.match(hero, /Custom ARIA · Implementación \+ mantenimiento · BYO API keys/);
+  assert.doesNotMatch(hero, /<a\b|hero-copy|#budget-contact/);
 });
 
 test('restaura fondo y showcase sin formulario apagado ni precios', () => {
@@ -47,13 +35,10 @@ test('restaura fondo y showcase sin formulario apagado ni precios', () => {
   assert.doesNotMatch(home, /unsafe-(?:inline|eval)/);
 });
 
-test('el pie recupera los tres destinos sin competir con los servicios', () => {
+test('el pie no promociona páginas despublicadas ni el demo FRIDAY', () => {
   const footer = load('index.html').match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0];
   assert.ok(footer);
-  assert.match(footer, /<nav aria-label="Explorar Servicios de Oca">/);
-  assert.deepEqual([...footer.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [
-    'eleven/', 'https://aria.serviciosdeoca.com/', 'observatory/demo/',
-  ]);
+  assert.doesNotMatch(footer, /<a\b/);
 });
 
 test('el fondo limita trabajo en móvil y permite congelar ambos lienzos', () => {
@@ -70,7 +55,7 @@ test('el fondo limita trabajo en móvil y permite congelar ambos lienzos', () =>
 });
 
 test('rutas locales válidas, y recursos del sitio existentes', () => {
-  for (const file of ['index.html', ...routes.map(r => `servicios/${r}/index.html`)]) {
+  for (const file of ['index.html','login/index.html']) {
     const html = load(file);
     assert.doesNotMatch(html, /(?:href|src)="[^"]*(?:friday|aria)\//i);
     for (const [, value] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
