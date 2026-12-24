@@ -374,4 +374,72 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, aplanado de techos,
   const sRegreso = evaluarEstadoAris(11.95);
   assert.equal(sRegreso.fase, 'regreso');
   assert.ok(sRegreso.hexMix > 0.95, 'al cerrar el ciclo de 12 s regresa al ser hexagonal');
+
+  // Continuidad real 12 -> 0 en las 290 celdas (sin salto al cerrar ciclo ni al toque)
+  const { construirEscenaAris } = await import('../docs/assets/oca-escenas/aris.js');
+  const posPorCuadro = (t) => {
+    const coords = new Array(ARIS_TOTAL_GLIFOS);
+    class DummyGeo2 {
+      constructor() { this.attributes = { position: { needsUpdate: false } }; }
+      setAttribute(k, v) { this.attributes[k] = v; }
+      setFromPoints() { return this; }
+      getAttribute() { return { setX() {}, setXYZ() {}, needsUpdate: false }; }
+      dispose() {}
+    }
+    const mockT = {
+      Scene: class { add() {} },
+      Group: class { add() {} },
+      OrthographicCamera: class { constructor() { this.position = { set() {} }; } lookAt() {} updateProjectionMatrix() {} },
+      PlaneGeometry: DummyGeo2,
+      BufferGeometry: DummyGeo2,
+      BufferAttribute: class {},
+      InstancedBufferAttribute: class {},
+      Float32BufferAttribute: class {},
+      ShaderMaterial: class { dispose() {} },
+      PointsMaterial: class { dispose() {} },
+      Points: class {},
+      LineBasicMaterial: class { dispose() {} },
+      Line: class { constructor() { this.visible = true; } },
+      Vector3: class {
+        constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+        set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+        normalize() { return this; }
+      },
+      Quaternion: class { setFromRotationMatrix() { return this; } setFromEuler() { return this; } copy() { return this; } slerp() { return this; } },
+      Matrix4: class { lookAt() { return this; } },
+      Euler: class { set() { return this; } },
+      Color: class { constructor() { this.r = 1; this.g = 1; this.b = 1; } copy() { return this; } lerp() { return this; } },
+      Object3D: class {
+        constructor() {
+          this.position = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+          this.rotation = { set() {}, setFromQuaternion() {}, x: 0, y: 0 };
+          this.quaternion = { copy() {} };
+          this.scale = { setScalar() {} };
+          this.matrix = {};
+        }
+        updateMatrix() { this.matrix = [this.position.x, this.position.y, this.position.z]; }
+      },
+      NormalBlending: 1,
+      DoubleSide: 2,
+      InstancedMesh: class {
+        constructor() { this.instanceMatrix = { needsUpdate: false }; }
+        setMatrixAt(i, m) { coords[i] = m.slice(); }
+        dispose() {}
+      },
+    };
+    const inst = construirEscenaAris(mockT, {}, false);
+    inst.update(t);
+    inst.dispose();
+    return coords;
+  };
+
+  const dt = 1 / 30;
+  const pPrev = posPorCuadro(ARIS_DURACION - 2 * dt);
+  const pLast = posPorCuadro(ARIS_DURACION - dt);
+  const pZero = posPorCuadro(0);
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const maxStepPrev = Math.max(...pLast.map((p, i) => dist(p, pPrev[i])));
+  const maxStepWrap = Math.max(...pZero.map((p, i) => dist(p, pLast[i])));
+  assert.ok(maxStepWrap < 0.05, `Salto máximo 12->0 demasiado grande: ${maxStepWrap}`);
+  assert.ok(maxStepWrap <= maxStepPrev * 2.5 + 0.01, `Cierre 12->0 (${maxStepWrap}) desproporcionado frente al cuadro previo (${maxStepPrev})`);
 });

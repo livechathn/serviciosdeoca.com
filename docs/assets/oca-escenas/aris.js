@@ -17,6 +17,7 @@
 
 export const ARIS_DURACION = 12;
 export const ARIS_TIEMPO_ESTATICO = 8.8;
+const OMEGA_CICLO = (Math.PI * 2) / ARIS_DURACION;
 
 const GLYPHS = '01λ{}<>/+=:.*AB57';
 const GLYPH_LAMBDA = 2; // 'λ'
@@ -473,8 +474,10 @@ export function construirEscenaAris(THREE, atlas, compacto) {
     // Suavizado del contacto del puntero
     pointer.strength += ((pointer.active ? 1 : 0) - pointer.strength) * 0.16;
 
-    const breath = 1 + 0.032 * Math.sin(t * 2.5);
-    const sphereSpin = t * 0.24 * (1 - (1 - st.hexMix) * 0.85);
+    // Fases estrictamente periódicas en 12 s (múltiplos enteros de 2π/12) para cierre C∞ en 12 -> 0
+    const faseCiclo = t * OMEGA_CICLO;
+    const breath = 1 + 0.032 * Math.sin(faseCiclo * 5);
+    const sphereSpin = Math.sin(faseCiclo) * 0.42;
 
     // Posición en el eje vertical para la λ escarlata (6.0–10.0 s)
     const baseWindowY = groundY + 0.34;
@@ -507,9 +510,9 @@ export function construirEscenaAris(THREE, atlas, compacto) {
       const pApil = st.apiladoProg[f];
       const pPitch = st.techoPitched[f];
 
-      // 1) Posición y orientación en el SER (piel hexagonal respirando)
-      const th = c.sTheta + (c.isLambda ? Math.sin(t * 0.9) * 0.08 : sphereSpin);
-      const wave = 0.035 * Math.sin(c.sPhi * 5 + th * 2 - t * 2.1);
+      // 1) Posición y orientación en el SER (piel hexagonal respirando, 100% periódica en 12 s)
+      const th = c.sTheta + (c.isLambda ? Math.sin(faseCiclo * 2) * 0.08 : sphereSpin);
+      const wave = 0.035 * Math.sin(c.sPhi * 5 + th * 2 - faseCiclo * 4);
       const rS = sphereR * breath * (1 + wave) + (c.isLambda ? 0.1 : 0);
       const sx = Math.sin(c.sPhi) * Math.sin(th) * rS;
       const sy = Math.cos(c.sPhi) * rS + 0.25;
