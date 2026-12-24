@@ -13,11 +13,9 @@
   <link rel="stylesheet" href="assets/sophie-monochrome-v1.css">
   <link rel="stylesheet" href="assets/sophie-eleven-v1.css">
   <link rel="stylesheet" href="assets/sophie-oca-rain-v1.css">
-  <link rel="stylesheet" href="assets/aria-showcase/showcase.css">
   <link rel="stylesheet" href="assets/sophie-oca-restoration.css">
   <link rel="stylesheet" href="assets/oca-escenas/escenas.css">
   <script defer src="assets/sophie-oca-fireball-v2.js"></script>
-  <script defer src="assets/aria-showcase/presence.js"></script>
   <script type="module" src="assets/oca-escenas/motor.js"></script>
 
 <meta property="og:image" content="https://serviciosdeoca.com/assets/og-image.jpg">
@@ -40,74 +38,98 @@
         <p class="tagline-sub">Custom ARIA · Implementación + mantenimiento · BYO API keys</p>
         <p class="oca-intro">ARIA muestra lo que puede ser su propio Autómata Recursivo de Inteligencias Artificiales. Diseñamos su instalación, conectamos sus herramientas y mantenemos su sistema con las API keys de sus proveedores.</p>
     </section>
-    <section id="servicios" aria-labelledby="servicios-titulo">
-      <header class="editorial section-head"><p class="eyebrow">01—03 / Servicios</p><h2 id="servicios-titulo">Tres ámbitos.<br>Un alcance definido.</h2></header>
-      <ol class="service-list">
-        <li><article class="service-card">
-          <span class="eyebrow">01 / Empresa</span><span class="card-copy"><strong>FRIDAY</strong><span>Edificios inteligentes y automatización empresarial</span><small>Integración de equipos del edificio, según el alcance del proyecto.</small></span><span class="card-glyph" aria-hidden="true">▦</span>
-        </article></li>
-        <li><article class="service-card">
-          <span class="eyebrow">02 / Residencial</span><span class="card-copy"><strong>ARIA</strong><span>Casa y apartamento inteligente</span><small>Una sola presencia de IA para residencias de gama alta.</small></span><span class="card-glyph" aria-hidden="true">◇</span>
-        </article></li>
-        <li><article class="service-card">
-          <span class="eyebrow">03 / Operaciones</span><span class="card-copy"><strong>ARIS</strong><span>Automatización de flujos de trabajo</span><small>Cotizaciones, documentos y otros procesos con revisión humana.</small></span><span class="card-glyph" aria-hidden="true">⇢</span>
-        </article></li>
+    <section id="servicios" class="niveles-seccion" aria-labelledby="servicios-titulo">
+      <header class="niveles-head">
+        <p class="eyebrow">01—03 / Servicios</p>
+        <h2 id="servicios-titulo" class="niveles-titulo">¿Qué quiere <span class="niveles-acento">automatizar?</span></h2>
+      </header>
+      <ol class="niveles-grid">
+        <li class="nivel-card nivel-aria">
+          <span class="nivel-eyebrow">01 / Una tarea</span>
+          <strong class="nivel-nombre">ARIA</strong>
+          <button type="button" class="nivel-figura" aria-label="Reproducir recorrido de ARIA">
+            <div class="oca-scene-stage" data-oca-scene="aria">
+              <div class="oca-scene-fallback" aria-hidden="true">
+                <svg class="nivel-svg" viewBox="0 0 320 260" role="presentation">
+                  <polygon class="iso-footprint" points="160,118 242,162 160,206 78,162"/>
+                  <polygon class="iso-face-light" points="116,126 160,150 160,188 116,164"/>
+                  <polygon class="iso-face-dark" points="160,150 204,126 204,164 160,188"/>
+                  <polygon class="iso-face-roof-red" points="160,84 210,122 160,150 110,122"/>
+                  <rect class="iso-win-red" x="142" y="156" width="10" height="14" transform="skewY(28)"/>
+                  <text class="iso-glyph-dark" x="122" y="148">01{}</text>
+                  <text class="iso-glyph-dark" x="122" y="160">λ=7+</text>
+                  <text class="iso-glyph-light" x="168" y="154">/5:0</text>
+                  <text class="iso-glyph-light" x="168" y="166">B7λ=</text>
+                  <polyline class="iso-route" points="86,162 160,202 234,162 160,124"/>
+                  <circle class="iso-dot-red" cx="160" cy="202" r="4.5"/>
+                </svg>
+              </div>
+            </div>
+          </button>
+          <p class="nivel-copy">Por ejemplo, ARIA registra los pedidos que una persona de su equipo ingresa a mano cada día.</p>
+          <div class="nivel-venta" hidden></div>
+        </li>
+        <li class="nivel-card nivel-aris">
+          <span class="nivel-eyebrow">02 / Un sistema</span>
+          <strong class="nivel-nombre">ARIS</strong>
+          <button type="button" class="nivel-figura" aria-label="Reproducir recorrido de ARIS">
+            <div class="oca-scene-stage" data-oca-scene="aris">
+              <div class="oca-scene-fallback" aria-hidden="true">
+                <svg class="nivel-svg" viewBox="0 0 320 260" role="presentation">
+                  <polygon class="iso-footprint" points="160,148 242,190 160,232 78,190"/>
+                  <polygon class="iso-face-light" points="110,64 160,90 160,214 110,188"/>
+                  <polygon class="iso-face-dark" points="160,90 210,64 210,188 160,214"/>
+                  <polygon class="iso-face-roof" points="160,38 210,64 160,90 110,64"/>
+                  <line class="iso-route" x1="135" y1="196" x2="135" y2="80"/>
+                  <circle class="iso-dot-red" cx="135" cy="192" r="4"/>
+                  <circle class="iso-dot-red" cx="135" cy="156" r="4"/>
+                  <circle class="iso-dot-red" cx="135" cy="120" r="4"/>
+                  <circle class="iso-dot-red" cx="135" cy="84" r="4.5"/>
+                  <text class="iso-glyph-dark" x="116" y="106">05λ+</text>
+                  <text class="iso-glyph-dark" x="116" y="142">{1}B</text>
+                  <text class="iso-glyph-dark" x="116" y="178">A7/0</text>
+                  <text class="iso-glyph-light" x="168" y="104">λ5/=</text>
+                  <text class="iso-glyph-light" x="168" y="140">7{}+</text>
+                  <text class="iso-glyph-light" x="168" y="176">B01λ</text>
+                </svg>
+              </div>
+            </div>
+          </button>
+          <p class="nivel-copy">Por ejemplo, ARIS reúne en un sistema la cotización, la facturación y el despacho de cada pedido.</p>
+          <div class="nivel-venta" hidden></div>
+        </li>
+        <li class="nivel-card nivel-friday">
+          <span class="nivel-eyebrow">03 / Varios sistemas</span>
+          <strong class="nivel-nombre">FRIDAY</strong>
+          <button type="button" class="nivel-figura" aria-label="Reproducir recorrido de FRIDAY">
+            <div class="oca-scene-stage" data-oca-scene="friday">
+              <div class="oca-scene-fallback" aria-hidden="true">
+                <svg class="nivel-svg" viewBox="0 0 320 260" role="presentation">
+                  <polygon class="iso-footprint" points="160,124 282,184 160,244 38,184"/>
+                  <polygon class="iso-face-light" points="124,52 160,70 160,186 124,168"/>
+                  <polygon class="iso-face-dark" points="160,70 196,52 196,168 160,186"/>
+                  <polygon class="iso-face-roof" points="160,34 196,52 160,70 124,52"/>
+                  <polygon class="iso-face-light" points="58,124 88,139 88,196 58,181"/>
+                  <polygon class="iso-face-dark" points="88,139 118,124 118,181 88,196"/>
+                  <polygon class="iso-face-roof" points="88,109 118,124 88,139 58,124"/>
+                  <polygon class="iso-face-light" points="202,118 234,134 234,198 202,182"/>
+                  <polygon class="iso-face-dark" points="234,134 266,118 266,182 234,198"/>
+                  <polygon class="iso-face-roof" points="234,102 266,118 234,134 202,118"/>
+                  <path class="iso-route" d="M88,118 Q124,58 160,46 Q196,62 234,110"/>
+                  <circle class="iso-dot-red" cx="88" cy="118" r="4"/>
+                  <circle class="iso-dot-red" cx="160" cy="46" r="4.5"/>
+                  <circle class="iso-dot-red" cx="234" cy="110" r="4"/>
+                  <text class="iso-glyph-light" x="166" y="100">λ1B</text>
+                  <text class="iso-glyph-light" x="166" y="132">50=</text>
+                  <text class="iso-glyph-dark" x="130" y="114">0+λ</text>
+                </svg>
+              </div>
+            </div>
+          </button>
+          <p class="nivel-copy">Por ejemplo, FRIDAY conecta los sistemas de ventas, inventario y contabilidad de sus sucursales.</p>
+          <div class="nivel-venta" hidden></div>
+        </li>
       </ol>
-    </section>
-    <section class="aria-showcase eleven-intro" id="aria-showcase" aria-labelledby="aria-showcase-title"><div class="aria-showcase-entity"><canvas class="presence-canvas" role="img" aria-label="Entidad ARIA animada: una piel de caracteres rojos y violetas que respira"></canvas></div><div class="eleven-copy"><p class="eleven-label">ARIA / Showcase interactivo</p><h2 id="aria-showcase-title">Una presencia.<br>Su punto de partida.</h2><p>Una entidad de caracteres que respira, gira y toma forma. Explore la experiencia de nuestra ARIA antes de imaginar la suya.</p><p>Este es nuestro showcase, no una cuenta de acceso a un sistema del cliente.</p></div></section>
-    <section class="eleven-intro" aria-labelledby="oca-aris-art">
-      <div class="eleven-copy"><p class="eleven-label">ARIS / Flujo de operación</p><h2 id="oca-aris-art">Una presencia propia.</h2><p>ARIS ordena entradas, documentos y pasos de operación en un flujo continuo con revisión humana.</p></div>
-      <div class="oca-scene-stage" data-oca-scene="aris" role="img" aria-label="Escena de glifos ARIS: una presencia ordenando símbolos en un flujo continuo">
-        <div class="oca-scene-fallback" aria-hidden="true">
-          <div class="aris-fallback-grid">
-            <div class="aris-fallback-orb">λ</div>
-            <div class="aris-fallback-lanes">
-              <div class="aris-fallback-lane"><span>01 {}</span><span>→</span><span>◇</span></div>
-              <div class="aris-fallback-lane"><span>λ &lt;&gt;</span><span>→</span><span>:=</span></div>
-              <div class="aris-fallback-lane"><span>+* /</span><span>→</span><span>⇢</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="mvp-news" id="noticias" aria-labelledby="mvp-news-title">
-        <p class="news-eyebrow">Noticias / FRIDAY · V1.0 MVP</p>
-        <article class="mvp-news-card">
-            <div class="mvp-news-art" aria-hidden="true">
-                <div class="oca-scene-stage oca-scene-friday" data-oca-scene="friday">
-                  <div class="oca-scene-fallback">
-                    <div class="friday-fallback-skyline">
-                      <div class="friday-tower friday-tower-side">
-                        <span class="friday-win">▦</span><span class="friday-win lit">0</span><span class="friday-win">1</span><span class="friday-win">λ</span>
-                        <span class="friday-win lit">{</span><span class="friday-win">}</span><span class="friday-win hot">▦</span><span class="friday-win">:</span>
-                        <span class="friday-win">0</span><span class="friday-win">1</span><span class="friday-win lit">=</span><span class="friday-win">+</span>
-                        <span class="friday-win hot">λ</span><span class="friday-win">▦</span><span class="friday-win">0</span><span class="friday-win lit">1</span>
-                      </div>
-                      <div class="friday-tower friday-tower-main">
-                        <span class="friday-win">▦</span><span class="friday-win lit">λ</span><span class="friday-win">0</span><span class="friday-win lit">1</span><span class="friday-win">{</span>
-                        <span class="friday-win hot">▦</span><span class="friday-win">:</span><span class="friday-win lit">◇</span><span class="friday-win">=</span><span class="friday-win">1</span>
-                        <span class="friday-win">0</span><span class="friday-win lit">▦</span><span class="friday-win hot">+</span><span class="friday-win">λ</span><span class="friday-win lit">}</span>
-                        <span class="friday-win lit">1</span><span class="friday-win">0</span><span class="friday-win">▦</span><span class="friday-win lit">:</span><span class="friday-win">0</span>
-                        <span class="friday-win">λ</span><span class="friday-win hot">▦</span><span class="friday-win lit">0</span><span class="friday-win">1</span><span class="friday-win">▦</span>
-                        <span class="friday-win lit">=</span><span class="friday-win">1</span><span class="friday-win">λ</span><span class="friday-win hot">▦</span><span class="friday-win lit">0</span>
-                      </div>
-                      <div class="friday-tower friday-tower-side">
-                        <span class="friday-win lit">1</span><span class="friday-win">0</span><span class="friday-win">▦</span><span class="friday-win">λ</span>
-                        <span class="friday-win">:</span><span class="friday-win hot">▦</span><span class="friday-win lit">=</span><span class="friday-win">0</span>
-                        <span class="friday-win lit">λ</span><span class="friday-win">1</span><span class="friday-win">0</span><span class="friday-win lit">▦</span>
-                        <span class="friday-win">0</span><span class="friday-win">▦</span><span class="friday-win hot">1</span><span class="friday-win">:</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-            </div>
-            <div class="mvp-news-copy">
-                <time datetime="2026-10-05T20:50:00-06:00">5 de octubre de 2026 · 8:50 p. m. · Honduras</time>
-                <h2 id="mvp-news-title">FRIDAY</h2>
-                <p>Voz, inteligencia artificial y presencia en pantalla: FRIDAY entra oficialmente en su primera versión experimental. Es un sistema a implementar on-site, en las instalaciones del cliente, integrado con su infraestructura y operación.</p>
-                <p class="mvp-note"><strong>MVP = Most Valuable Product.</strong></p>
-            </div>
-        </article>
     </section>
   </main>
   <footer class="shell site-foot">

@@ -6,14 +6,21 @@ import { test } from 'node:test';
 
 const docs = fileURLToPath(new URL('../docs/', import.meta.url));
 const load = path => readFileSync(join(docs, path), 'utf8');
-const brands = ['FRIDAY', 'ARIA', 'ARIS'];
+const brands = ['ARIA', 'ARIS', 'FRIDAY'];
 
-test('los tres servicios se leen en portada, sin páginas públicas separadas', () => {
+test('los tres niveles se leen en orden ARIA -> ARIS -> FRIDAY con ejemplos, sin secciones redundantes', () => {
   const home = load('index.html');
-  assert.deepEqual([...home.matchAll(/<strong>(FRIDAY|ARIA|ARIS)<\/strong>/g)].map(m => m[1]), brands);
-  assert.match(home, /Edificios inteligentes y automatización empresarial/);
+  assert.deepEqual([...home.matchAll(/<strong class="nivel-nombre">(ARIA|ARIS|FRIDAY)<\/strong>/g)].map(m => m[1]), brands);
+  assert.match(home, /¿Qué quiere <span class="niveles-acento">automatizar\?<\/span>/);
+  assert.match(home, /Por ejemplo, ARIA registra los pedidos/);
+  assert.match(home, /Por ejemplo, ARIS reúne en un sistema la cotización, la facturación y el despacho/);
+  assert.match(home, /Por ejemplo, FRIDAY conecta los sistemas de ventas, inventario y contabilidad/);
+  assert.match(home, /aria-label="Reproducir recorrido de ARIA"/);
+  assert.match(home, /aria-label="Reproducir recorrido de ARIS"/);
+  assert.match(home, /aria-label="Reproducir recorrido de FRIDAY"/);
+  assert.doesNotMatch(home, /id="aria-showcase"|id="noticias"|Una presencia propia\./);
   assert.doesNotMatch(home, /href="[^"]*(?:servicios\/|eleven\/|aria\/|friday\/)|aria\.serviciosdeoca\.com/i);
-  for (const path of ['aria','eleven','friday','servicios']) assert.equal(existsSync(join(docs,path)), false, path);
+  for (const path of ['aria', 'eleven', 'friday', 'servicios']) assert.equal(existsSync(join(docs, path)), false, path);
 });
 
 test('el hero conserva el texto y clases de la portada histórica sin los CTA retirados', () => {
@@ -25,14 +32,16 @@ test('el hero conserva el texto y clases de la portada histórica sin los CTA re
   assert.doesNotMatch(hero, /<a\b|hero-copy|#budget-contact/);
 });
 
-test('restaura fondo y showcase sin formulario apagado, sin precios y sin fotos en portada', () => {
+test('restaura fondo y niveles sin formulario apagado, sin precios y sin fotos en portada', () => {
   const home = load('index.html');
   assert.match(home, /<div class="oca-solar" aria-hidden="true"><canvas class="oca-glyph-fireball">/);
-  for (const asset of ['sophie-oca-fireball-v2.js', 'sophie-oca-rain-v1.css', 'CODEX-oca-aria-v1.css', 'sophie-monochrome-v1.css', 'sophie-eleven-v1.css', 'aria-showcase/showcase.css', 'aria-showcase/presence.js', 'oca-escenas/escenas.css', 'oca-escenas/motor.js']) assert.ok(home.includes(asset), asset);
+  for (const asset of ['sophie-oca-fireball-v2.js', 'sophie-oca-rain-v1.css', 'CODEX-oca-aria-v1.css', 'sophie-monochrome-v1.css', 'sophie-eleven-v1.css', 'oca-escenas/escenas.css', 'oca-escenas/motor.js']) {
+    assert.ok(home.includes(asset), asset);
+  }
   assert.doesNotMatch(home, /sophie-eleven-01-trono-frio\.png|sophie-ouija-mvp-v01\.webp/);
+  assert.match(home, /data-oca-scene="aria"/);
   assert.match(home, /data-oca-scene="aris"/);
   assert.match(home, /data-oca-scene="friday"/);
-  assert.match(home, /id="aria-showcase"/);
   assert.doesNotMatch(home, /<form\b|#budget-contact|contact\.(?:css|js)|package-offers|<style\b|\bstyle=/i);
   assert.match(home, /script-src 'self'/);
   assert.match(home, /style-src 'self'/);
@@ -65,7 +74,7 @@ test('el fondo limita trabajo en móvil y permite congelar todos los lienzos', (
 });
 
 test('rutas locales válidas, y recursos del sitio existentes', () => {
-  for (const file of ['index.html','login/index.html']) {
+  for (const file of ['index.html', 'login/index.html']) {
     const html = load(file);
     assert.doesNotMatch(html, /(?:href|src)="[^"]*(?:friday|aria)\//i);
     for (const [, value] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -125,6 +134,7 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
     parentNode: null,
     children: [],
     className: '',
+    closest() { return this; },
     setAttribute() {},
     removeAttribute(k) {
       if (k === 'data-scene-ready') delete this.dataset.sceneReady;
@@ -137,14 +147,13 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
       ch.parentNode = null;
       this.children = this.children.filter((c) => c !== ch);
     },
-    getBoundingClientRect: () => ({ width: 800, height: 480 }),
+    getBoundingClientRect: () => ({ width: 404, height: 348, left: 0, top: 0 }),
     addEventListener: (ev, fn) => addL(listeners.canvas, ev, fn),
     removeEventListener: (ev, fn) => remL(listeners.canvas, ev, fn),
     getContext: () => ({ clearRect() {}, fillText() {}, fillStyle: '', font: '', textAlign: '', textBaseline: '' }),
   });
 
   const stageAris = makeEl('aris');
-  const stageFriday = makeEl('friday');
   const glCanvas = makeEl(null);
 
   const prev = {
@@ -170,7 +179,7 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
   globalThis.document = {
     hidden: false,
     documentElement: { hasAttribute: (a) => a === 'data-oca-paused' && paused },
-    querySelectorAll: () => [stageAris, stageFriday],
+    querySelectorAll: () => [stageAris],
     createElement: () => makeEl(null),
     addEventListener: (ev, fn) => addL(listeners.doc, ev, fn),
     removeEventListener: (ev, fn) => remL(listeners.doc, ev, fn),
@@ -187,7 +196,8 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
   };
 
   class DummyGeo {
-    setAttribute() {}
+    constructor() { this.attributes = { position: { needsUpdate: false } }; }
+    setAttribute(k, v) { this.attributes[k] = v; }
     setFromPoints() { return this; }
     getAttribute() { return { setX() {}, setXYZ() {}, needsUpdate: false }; }
     dispose() {}
@@ -198,33 +208,53 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
       constructor() { this.position = { set() {}, x: 0, y: 0 }; this.rotation = { y: 0 }; this.scale = { setScalar() {} }; }
       add() {}
     },
-    PerspectiveCamera: class {
+    OrthographicCamera: class {
       constructor() { this.position = { set() {}, z: 0 }; }
       lookAt() {}
       updateProjectionMatrix() {}
     },
-    FogExp2: class {},
     PlaneGeometry: DummyGeo,
     BufferGeometry: DummyGeo,
+    BufferAttribute: class {},
     InstancedBufferAttribute: class {},
     Float32BufferAttribute: class {},
     ShaderMaterial: class { dispose() {} },
+    PointsMaterial: class { dispose() {} },
+    Points: class {},
     LineBasicMaterial: class { dispose() {} },
-    LineSegments: class {},
-    Line: class { constructor() { this.position = { set() {}, x: 0 }; this.rotation = { z: 0 }; this.scale = { setScalar() {} }; } },
-    Vector3: class {},
+    Line: class { constructor() { this.visible = true; } },
+    Vector3: class {
+      constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+      set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+      normalize() { return this; }
+    },
+    Quaternion: class {
+      setFromRotationMatrix() { return this; }
+      setFromEuler() { return this; }
+      copy() { return this; }
+      slerp() { return this; }
+    },
+    Matrix4: class { lookAt() { return this; } },
+    Euler: class { set() { return this; } },
     Color: class {
       constructor() { this.r = 1; this.g = 1; this.b = 1; }
       copy() { return this; }
       lerp() { return this; }
     },
     Object3D: class {
-      constructor() { this.position = { set() {} }; this.rotation = { set() {} }; this.scale = { setScalar() {} }; this.matrix = {}; }
+      constructor() {
+        this.position = { set() {} };
+        this.rotation = { set() {}, setFromQuaternion() {}, x: 0, y: 0 };
+        this.quaternion = { copy() {} };
+        this.scale = { setScalar() {} };
+        this.matrix = {};
+      }
       updateMatrix() {}
     },
     CanvasTexture: class { dispose() {} },
     LinearFilter: 1,
-    AdditiveBlending: 2,
+    NormalBlending: 1,
+    DoubleSide: 2,
     InstancedMesh: class {
       constructor() { this.instanceMatrix = { needsUpdate: false }; }
       setMatrixAt() {}
@@ -242,29 +272,26 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
   try {
     const ctrl = await iniciarMotorEscenas({ threeModule: mockTHREE });
     assert.ok(ctrl);
-    ioCb([{ target: stageFriday, isIntersecting: true, intersectionRatio: 0.8 }]);
-    assert.equal(stageFriday.dataset.sceneReady, 'true');
+    ioCb([{ target: stageAris, isIntersecting: true, intersectionRatio: 0.85 }]);
+    assert.equal(stageAris.dataset.sceneReady, 'true');
     assert.ok(renders >= 1);
 
-    // 1) Pérdida de contexto tras montar: quita sceneReady, previene default y bloquea render en resize
     let prevented = false;
     emitL(listeners.canvas, 'webglcontextlost', { preventDefault: () => { prevented = true; } });
     assert.equal(prevented, true);
-    assert.equal(stageFriday.dataset.sceneReady, undefined);
+    assert.equal(stageAris.dataset.sceneReady, undefined);
     const rendersBeforeResize = renders;
     roCb();
     assert.equal(renders, rendersBeforeResize, 'resize no debe renderizar con contexto perdido');
-    assert.equal(stageFriday.dataset.sceneReady, undefined);
+    assert.equal(stageAris.dataset.sceneReady, undefined);
 
-    // Restauración en pausa («Pausar animación»): repinta un cuadro, oculta respaldo y NO arranca RAF
     paused = true;
     activeRaf = 0;
     emitL(listeners.canvas, 'webglcontextrestored');
     assert.ok(renders > rendersBeforeResize, 'webglcontextrestored debe repintar incluso en pausa');
-    assert.equal(stageFriday.dataset.sceneReady, 'true');
+    assert.equal(stageAris.dataset.sceneReady, 'true');
     assert.equal(activeRaf, 0, 'en pausa no debe arrancar bucle RAF tras restaurar');
 
-    // 2) Ida y vuelta con Atrás (bfcache: pagehide persisted=true -> pageshow persisted=true)
     paused = false;
     emitL(listeners.doc, 'oca-motion-change');
     assert.equal(activeRaf, 1);
@@ -280,9 +307,12 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
     assert.ok(renders > rendersBeforeReturn, 'pageshow persisted debe repintar');
     assert.equal(activeRaf, 1, 'pageshow persisted debe reanudar bucle si no está pausado');
 
-    // 3) Salida definitiva (persisted=false): libera InstancedMesh de ambas escenas y renderer
+    const snap = ctrl.ir('aris', 6.0);
+    assert.equal(snap.t, 6.0);
+    assert.equal(snap.ready, true);
+
     emitL(listeners.win, 'pagehide', { persisted: false });
-    assert.equal(meshDisposes, 2, 'debe llamar mesh.dispose() en ARIS y FRIDAY');
+    assert.equal(meshDisposes, 1, 'debe llamar mesh.dispose() en ARIS');
     assert.equal(rendererDisposes, 1);
     assert.equal(ioDisconnected, true);
     assert.equal(roDisconnected, true);
@@ -293,11 +323,55 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
     globalThis.ResizeObserver = prev.ResizeObserver;
   }
 
-  // Verificar bfcache en login-presence.js y presence.js
   const lpJs = load('assets/observatory-v03/login-presence.js');
   const presJs = load('assets/aria-showcase/presence.js');
   assert.match(lpJs, /event\s*&&\s*event\.persisted/);
   assert.match(lpJs, /pageshow/);
   assert.match(presJs, /pagehide/);
   assert.match(presJs, /pageshow/);
+});
+
+test('ARIS 12 s: conservación de glifos, 4 casas contables, aplanado de techos, encaje medio hexágono y ascenso de λ', async () => {
+  const { evaluarEstadoAris, ARIS_DURACION, ARIS_TOTAL_GLIFOS } = await import('../docs/assets/oca-escenas/aris.js');
+  assert.equal(ARIS_DURACION, 12);
+  assert.equal(ARIS_TOTAL_GLIFOS, 290);
+
+  const s0 = evaluarEstadoAris(0.5);
+  assert.equal(s0.fase, 'respira');
+  assert.equal(s0.hexMix, 1);
+  assert.equal(s0.pedidoProg, 0);
+
+  const sDesf = evaluarEstadoAris(2.0);
+  assert.equal(sDesf.fase, 'desfase_casas');
+  assert.ok(sDesf.casasProg[1] > sDesf.casasProg[4], 'las franjas deben salir a destiempo');
+
+  const sContar = evaluarEstadoAris(3.5);
+  assert.equal(sContar.fase, 'contar_casas');
+  for (const f of [1, 2, 3, 4]) {
+    assert.ok(sContar.techoPitched[f] > 0.95, `casa ${f} debe tener techo a dos aguas en 3.5 s`);
+  }
+
+  const sMedioHex = evaluarEstadoAris(5.55);
+  assert.equal(sMedioHex.fase, 'apilado_encaje');
+  assert.equal(sMedioHex.techoPitched[1], 0, 'el techo del piso 1 ya debe haberse aplanado');
+  assert.ok(sMedioHex.offsetMedioHex > 0.15, 'la última casa llega desplazada medio hexágono');
+
+  const sEncaje = evaluarEstadoAris(6.0);
+  assert.equal(sEncaje.fase, 'pedido_eje');
+  assert.equal(sEncaje.offsetMedioHex, 0, 'en 6.0 s la última casa ya encajó');
+  assert.equal(sEncaje.ejeAlineado, 1, 'las cinco ventanas forman un solo eje en 6.0 s');
+
+  const sPedido = evaluarEstadoAris(7.1);
+  assert.equal(sPedido.fase, 'pedido_eje');
+  assert.ok(sPedido.pedidoProg > 0.4 && sPedido.pedidoProg < 0.8);
+  assert.equal(sPedido.estaciones[0], 1, 'estación 1 (cotizar) encendida');
+
+  const sQuieto = evaluarEstadoAris(9.0);
+  assert.equal(sQuieto.fase, 'quietud');
+  assert.deepEqual(sQuieto.estaciones, [1, 1, 1], 'las tres estaciones conservan su brillo');
+  assert.equal(sQuieto.pedidoProg, 1);
+
+  const sRegreso = evaluarEstadoAris(11.95);
+  assert.equal(sRegreso.fase, 'regreso');
+  assert.ok(sRegreso.hexMix > 0.95, 'al cerrar el ciclo de 12 s regresa al ser hexagonal');
 });
