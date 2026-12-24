@@ -1,11 +1,12 @@
-/* Presencia flotante en /login/: escritorio izquierda (ser) / derecha (formulario),
-   celular arriba compacto con formulario completo visible sin desplazarse. */
+/* Presencia flotante en /login/: escritorio protagonista ~400 px a la izquierda
+   y formulario a la derecha sin scroll en 1280x800; celular arriba compacto y
+   más grande en pantallas altas como 390x844. */
 
 .login-presence {
   position: relative;
-  width: min(100%, 270px);
+  width: min(100%, 400px, 49vh);
   aspect-ratio: 1;
-  margin: 0 0 18px -12px;
+  margin: 0 0 10px -16px;
   display: grid;
   place-items: center;
 }
@@ -14,6 +15,7 @@
   display: block;
   width: 100%;
   height: 100%;
+  filter: contrast(1.28) saturate(1.18);
   transition: transform 0.6s ease, opacity 0.4s ease;
 }
 
@@ -22,9 +24,9 @@
   inset: 0;
   display: grid;
   place-items: center;
-  font: 64px/1 Georgia, serif;
+  font: 72px/1 Georgia, serif;
   color: var(--accent);
-  opacity: 0.22;
+  opacity: 0.28;
   pointer-events: none;
 }
 
@@ -32,21 +34,34 @@
   display: none;
 }
 
+header {
+  padding: 20px 0;
+}
+
 main {
-  padding: 5vh 25px;
-  gap: 72px;
+  padding: 28px 25px;
+  gap: 64px;
 }
 
 .intro h1 {
-  margin: 14px 0 12px;
+  font-size: clamp(28px, 2.8vw, 38px);
+  line-height: 1.08;
+  margin: 8px 0 6px;
 }
 
 .intro p {
+  font-size: 12.5px;
+  line-height: 1.55;
   margin: 0;
 }
 
+.intro .preview {
+  margin-top: 10px;
+}
+
 .intro .foot {
-  margin-top: 18px;
+  margin-top: 10px;
+  line-height: 1.5;
 }
 
 @media (max-width: 700px) {
@@ -68,13 +83,13 @@ main {
   }
 
   .login-presence {
-    width: 104px;
-    height: 104px;
+    width: 132px;
+    height: 132px;
     margin: 0 auto 6px;
   }
 
   .login-presence .presence-fallback {
-    font-size: 40px;
+    font-size: 46px;
   }
 
   .intro h1 {
@@ -128,6 +143,19 @@ main {
     min-height: 1.8em;
     margin-top: 8px;
     line-height: 1.45;
+  }
+}
+
+@media (max-width: 700px) and (min-height: 740px) {
+  .login-presence {
+    width: 210px;
+    height: 210px;
+    margin: 4px auto 12px;
+  }
+
+  main {
+    gap: 18px;
+    padding: 16px 20px 20px;
   }
 }
 
