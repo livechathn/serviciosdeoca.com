@@ -313,7 +313,8 @@ test('motor.js anima las 3 tarjetas visibles con 1 WebGL, relojes independientes
     const ctrl = await iniciarMotorEscenas({ threeModule: mockTHREE });
     assert.ok(ctrl);
 
-    // 1) Las tres tarjetas visibles en computadora: TODAS quedan ready y avanzan sus relojes independientes
+    // 1) Las tres tarjetas visibles juntas en escritorio: primer cuadro visible desde el inicio
+    // y arranque escalonado único (ARIA 0, ARIS +300 ms, FRIDAY +600 ms)
     ioCb([
       { target: stageAria, isIntersecting: true, intersectionRatio: 0.9 },
       { target: stageAris, isIntersecting: true, intersectionRatio: 0.9 },
@@ -324,16 +325,33 @@ test('motor.js anima las 3 tarjetas visibles con 1 WebGL, relojes independientes
     assert.equal(stageFriday.dataset.sceneReady, 'true');
     assert.ok(drawImages >= 3);
 
-    // Avanzar relojes: ARIA, ARIS y FRIDAY avanzan juntas; luego ocultar FRIDAY -> solo ARIA y ARIS siguen
+    // Avanzar 200 ms (pasos de 100 ms): ARIA ya avanza, ARIS (+300 ms) y FRIDAY (+600 ms) siguen en 0
     runRaf(100);
-    runRaf(150);
+    runRaf(200);
+    runRaf(300);
+    const eEsc1 = ctrl.estado().relojes;
+    assert.ok(eEsc1.aria.elapsed > 0.15);
+    assert.equal(eEsc1.aris.elapsed, 0);
+    assert.equal(eEsc1.friday.elapsed, 0);
+
+    // Avanzar otros 200 ms (400 ms totales): ARIA y ARIS avanzan, FRIDAY aún espera
+    runRaf(400);
+    runRaf(500);
+    const eEsc2 = ctrl.estado().relojes;
+    assert.ok(eEsc2.aris.elapsed > 0.05);
+    assert.equal(eEsc2.friday.elapsed, 0);
+
+    // Avanzar otros 300 ms (700 ms totales): las tres avanzan con relojes independientes
+    runRaf(600);
+    runRaf(700);
+    runRaf(800);
     const e1 = ctrl.estado().relojes;
     assert.ok(e1.aria.elapsed > 0 && e1.aris.elapsed > 0 && e1.friday.elapsed > 0);
     const friAntes = e1.friday.elapsed;
 
     ioCb([{ target: stageFriday, isIntersecting: false, intersectionRatio: 0 }]);
-    runRaf(200);
-    runRaf(260);
+    runRaf(860);
+    runRaf(920);
     const e2 = ctrl.estado().relojes;
     assert.ok(e2.aria.elapsed > e1.aria.elapsed);
     assert.ok(e2.aris.elapsed > e1.aris.elapsed);

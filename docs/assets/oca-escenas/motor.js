@@ -15,6 +15,7 @@ import { construirEscenaFriday } from './friday.js';
 
 const GLYPHS = '01λ{}<>/+=:.*AB57';
 const UMBRAL_VISIBLE = 0.25;
+const RETRASO_INICIAL_ESCRITORIO = { aria: 0, aris: 0.3, friday: 0.6 };
 
 function esMovil() {
   return window.matchMedia('(max-width: 760px)').matches;
@@ -125,6 +126,8 @@ export async function iniciarMotorEscenas(opts = {}) {
       ratio: 0,
       visible: false,
       elapsed: 0,
+      delayRestante: 0,
+      arrancado: false,
       tiempoFijo: null,
       resaltarRecorrido: false,
       width: 0,
@@ -251,10 +254,19 @@ export async function iniciarMotorEscenas(opts = {}) {
     }
     prev = now;
 
-    // Cada figura visible avanza su propio reloj independiente (9, 12 y 14 s)
+    // Cada figura visible avanza su propio reloj independiente (9, 12 y 14 s),
+    // respetando el arranque escalonado único en escritorio (ARIA 0, ARIS +300 ms, FRIDAY +600 ms)
     for (const card of tarjetas.values()) {
       if (card.visible && card.tiempoFijo === null) {
-        card.elapsed = (card.elapsed + dtSec) % card.inst.duracion;
+        if (card.delayRestante > 0) {
+          const sobra = dtSec - card.delayRestante;
+          card.delayRestante = Math.max(0, card.delayRestante - dtSec);
+          if (sobra > 0) {
+            card.elapsed = (card.elapsed + sobra) % card.inst.duracion;
+          }
+        } else {
+          card.elapsed = (card.elapsed + dtSec) % card.inst.duracion;
+        }
       }
     }
 
@@ -312,6 +324,8 @@ export async function iniciarMotorEscenas(opts = {}) {
       }
       card.tiempoFijo = null;
       card.elapsed = 0;
+      card.delayRestante = 0;
+      card.arrancado = true;
       card.visible = true;
       renderCard(card, 0);
       syncLoop();
@@ -342,6 +356,7 @@ export async function iniciarMotorEscenas(opts = {}) {
 
   const io = new IntersectionObserver(
     (entries) => {
+      const recienVisibles = [];
       for (const e of entries) {
         const key = e.target.dataset?.ocaScene;
         const card = tarjetas.get(key);
@@ -350,7 +365,17 @@ export async function iniciarMotorEscenas(opts = {}) {
         const antes = card.visible;
         card.ratio = ratio;
         card.visible = ratio > UMBRAL_VISIBLE;
-        if (card.visible && !antes && !contextLost && !suspendido) {
+        if (card.visible && !antes) recienVisibles.push(card);
+      }
+
+      // Arranque escalonado SOLO la primera vez si entran varias juntas en escritorio (sin demora en móvil)
+      const escalonar = !esMovil() && recienVisibles.filter((c) => !c.arrancado).length > 1;
+      for (const card of recienVisibles) {
+        if (!card.arrancado) {
+          card.arrancado = true;
+          card.delayRestante = escalonar ? (RETRASO_INICIAL_ESCRITORIO[card.key] || 0) : 0;
+        }
+        if (!contextLost && !suspendido) {
           renderCard(card);
         }
       }
