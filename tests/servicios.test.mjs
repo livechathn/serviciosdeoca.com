@@ -473,9 +473,9 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
   assert.ok(maxWrapPx < 2.0, `Ningún glifo debe moverse > 2 px entre el último cuadro y el primero (max=${maxWrapPx.toFixed(3)} px)`);
 
   // Verificar encuadre NDC de TODAS las esquinas de glifos en los 12 s (24 fps = 288 cuadros) a 300×240:
-  // ninguna esquina pasa de 0.97 en |X| ni en |Y| (cámara con top = halfH - 0.232, bottom = -halfH - 0.232)
+  // ninguna esquina pasa de 0.97 en |X| ni en |Y| (top = halfH + 0.12, bottom = -halfH + 0.12)
   const camPos = [10, 8.165, 10];
-  const camTarget = [0, -0.06, 0];
+  const camTarget = [0, -0.18, 0];
   const fwd = [camTarget[0] - camPos[0], camTarget[1] - camPos[1], camTarget[2] - camPos[2]];
   const fLen = Math.hypot(...fwd);
   const fN = fwd.map((v) => v / fLen);
@@ -484,11 +484,12 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
   const rN = rightRaw.map((v) => v / rLen);
   const uN = [rN[1] * fN[2] - rN[2] * fN[1], rN[2] * fN[0] - rN[0] * fN[2], rN[0] * fN[1] - rN[1] * fN[0]];
   const halfH = 2.32;
-  const shiftY = 0.232;
+  const shiftY = 0.12;
   const halfW = halfH * (300 / 240);
-  const cornerMargin = 0.11; // semidiagonal real de celda proyectada (cellW/2=0.108, rowH/2=0.088)
+  const cornerMargin = 0.11;
 
-  let maxAbsYndc = 0;
+  let minYndc = Infinity;
+  let maxYndc = -Infinity;
   let maxAbsXndc = 0;
   for (let frame = 0; frame < 288; frame++) {
     const t = frame / 24;
@@ -500,13 +501,20 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
       const xCam = dx * rN[0] + dy * rN[1] + dz * rN[2];
       const yCam = dx * uN[0] + dy * uN[1] + dz * uN[2];
       const xNdcHi = (Math.abs(xCam) + cornerMargin) / halfW;
-      const yNdcTop = (yCam + cornerMargin + shiftY) / halfH;
-      const yNdcBot = (yCam - cornerMargin + shiftY) / halfH;
-      const yMax = Math.max(Math.abs(yNdcTop), Math.abs(yNdcBot));
-      if (yMax > maxAbsYndc) maxAbsYndc = yMax;
+      const yNdcTop = (yCam + cornerMargin - shiftY) / halfH;
+      const yNdcBot = (yCam - cornerMargin - shiftY) / halfH;
+      if (yNdcBot < minYndc) minYndc = yNdcBot;
+      if (yNdcTop > maxYndc) maxYndc = yNdcTop;
       if (xNdcHi > maxAbsXndc) maxAbsXndc = xNdcHi;
     }
   }
-  assert.ok(maxAbsYndc <= 0.97, `Alguna esquina de glifo supera 0.97 en Y NDC: max |yNDC| = ${maxAbsYndc.toFixed(4)}`);
-  assert.ok(maxAbsXndc <= 0.97, `Alguna esquina de glifo supera 0.97 en X NDC: max |xNDC| = ${maxAbsXndc.toFixed(4)}`);
+  assert.ok(minYndc >= -0.97, `Alguna esquina pasa de -0.97 abajo: min yNDC = ${minYndc.toFixed(4)}`);
+  assert.ok(maxYndc <= 0.97, `Alguna esquina pasa de +0.97 arriba: max yNDC = ${maxYndc.toFixed(4)}`);
+  assert.ok(maxAbsXndc <= 0.97, `Alguna esquina pasa de 0.97 en X NDC: max |xNDC| = ${maxAbsXndc.toFixed(4)}`);
+
+  // Confirmar que las tejas de cada faldón comparten la misma normal (inclinación en Y, no giro en Z)
+  const arisSrc = load('assets/oca-escenas/aris.js');
+  assert.match(arisSrc, /eArch\.set\(rxArch,\s*c\.ry\s*\+\s*pitchTilt,\s*c\.rz\)/);
+  assert.match(arisSrc, /camera\.top\s*=\s*halfHBase\s*\+\s*shiftY/);
+  assert.match(arisSrc, /camera\.bottom\s*=\s*-halfHBase\s*\+\s*shiftY/);
 });
