@@ -277,22 +277,23 @@ function crearMaterialCeldas(THREE, atlas) {
 export function construirEscenaAris(THREE, atlas, compacto) {
   const scene = new THREE.Scene();
 
-  // Cámara isométrica fija, ~35 % más cercana y con aire inferior (sin recorte en despliegue)
+  // Cámara isométrica fija, ~35 % más cercana y desplazada +0.10 NDC (-0.232 en top/bottom)
   const halfHBase = 2.32;
-  const camera = new THREE.OrthographicCamera(-halfHBase, halfHBase, halfHBase, -halfHBase, 0.1, 40);
+  const shiftY = 0.232;
+  const camera = new THREE.OrthographicCamera(-halfHBase, halfHBase, halfHBase - shiftY, -halfHBase - shiftY, 0.1, 40);
   camera.position.set(10, 8.165, 10);
-  camera.lookAt(0, -0.18, 0);
+  camera.lookAt(0, -0.06, 0);
 
   const root = new THREE.Group();
   scene.add(root);
 
-  // Rejilla isométrica sutil en el suelo (elevada +0.26 para aire inferior sin achicar la figura)
-  const groundY = -1.3;
+  // Rejilla isométrica sutil en el suelo
+  const groundY = -1.56;
   const gridPts = [];
   for (let gx = -4; gx <= 4; gx++) {
     for (let gz = -4; gz <= 4; gz++) {
-      if (Math.abs(gx) + Math.abs(gz) <= 5) {
-        gridPts.push(gx * 0.4, groundY, gz * 0.4);
+      if (Math.abs(gx) + Math.abs(gz) <= 6) {
+        gridPts.push(gx * 0.42, groundY, gz * 0.42);
       }
     }
   }
@@ -302,7 +303,7 @@ export function construirEscenaAris(THREE, atlas, compacto) {
   root.add(new THREE.Points(gridGeo, gridMat));
 
   // Huella perimetral del suelo (oculta detrás del ser en 0–1.5 s; aparece al desplegar arquitectura)
-  const footprint = 1.38;
+  const footprint = 1.46;
   const footGeo = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(-footprint, groundY, -footprint),
     new THREE.Vector3(footprint, groundY, -footprint),
@@ -333,13 +334,12 @@ export function construirEscenaAris(THREE, atlas, compacto) {
       opacity: 0.3 - ring * 0.05,
     });
     const line = new THREE.Line(g, m);
-    // Orientado frente a la cámara isométrica (45° en Y, ~35° en X) para leerse como hexágono nítido
     line.rotation.set(-0.55 + ring * 0.12, Math.PI / 4 + ring * 0.14, 0);
     hexShellGroup.add(line);
     hexShellGeos.push(g);
     hexShellMats.push(m);
   }
-  const sphereCenterY = 0.26;
+  const sphereCenterY = 0.14;
   hexShellGroup.position.set(0, sphereCenterY, 0);
   root.add(hexShellGroup);
 
@@ -401,13 +401,13 @@ export function construirEscenaAris(THREE, atlas, compacto) {
   const hexMixes = new Float32Array(total);
   const badges = new Float32Array(total);
 
-  // Posiciones de las 4 casas más recogidas alrededor del núcleo plano (cero recorte inferior en 2.4–4.2 s)
+  // Posiciones originales de las 4 casas (el desplazamiento +0.10 NDC en cámara evita el recorte inferior)
   const houseOffsets = [
     { x: 0.0, y: groundY + 0.03, z: 0.0 },       // 0: núcleo plano en el suelo (solo se cuentan 4 casas)
-    { x: -1.04, y: groundY + 0.32, z: 0.68 },    // 1: casa SW
-    { x: 1.04, y: groundY + 0.32, z: 0.68 },     // 2: casa SE
-    { x: -1.02, y: groundY + 0.32, z: -0.78 },   // 3: casa NW
-    { x: 1.02, y: groundY + 0.32, z: -0.78 },    // 4: casa NE (encaja al final con medio hexágono)
+    { x: -1.32, y: groundY + 0.3, z: 1.05 },     // 1: casa SW
+    { x: 1.32, y: groundY + 0.3, z: 1.05 },      // 2: casa SE
+    { x: -1.26, y: groundY + 0.3, z: -1.08 },    // 3: casa NW
+    { x: 1.26, y: groundY + 0.3, z: -1.08 },     // 4: casa NE (encaja al final con medio hexágono)
   ];
 
   const cells = [];
@@ -684,14 +684,14 @@ export function construirEscenaAris(THREE, atlas, compacto) {
           const pLam = st.regreso;
           const arcLam = Math.sin(pLam * Math.PI);
           px = startX + (sx - startX) * pLam + arcLam * 0.45;
-          py = startY + (sy - startY) * pLam + arcLam * 0.25;
-          pz = startZ + (sz - startZ) * pLam + arcLam * 0.55;
+          py = startY + (sy - startY) * pLam + arcLam * 0.06;
+          pz = startZ + (sz - startZ) * pLam + arcLam * 0.52;
           archMix = 1 - pLam;
         } else {
-          // Bandas curvas expandiéndose radialmente hacia afuera (aire libre en el centro)
-          px = startX + (sx - startX) * pRet + vNormal.x * arcOut * 0.56;
-          py = startY + (sy - startY) * pRet + vNormal.y * arcOut * 0.32;
-          pz = startZ + (sz - startZ) * pRet + vNormal.z * arcOut * 0.56;
+          // Bandas curvas expandiéndose radialmente en X/Z (aire libre en el centro sin salir por arriba)
+          px = startX + (sx - startX) * pRet + vNormal.x * arcOut * 0.44;
+          py = startY + (sy - startY) * pRet;
+          pz = startZ + (sz - startZ) * pRet + vNormal.z * arcOut * 0.44;
           archMix = 1 - pRet;
         }
         eArch.set(c.rx, c.ry, c.rz);
@@ -825,8 +825,8 @@ export function construirEscenaAris(THREE, atlas, compacto) {
     const aspect = w / Math.max(h, 1);
     camera.left = -halfHBase * aspect;
     camera.right = halfHBase * aspect;
-    camera.top = halfHBase;
-    camera.bottom = -halfHBase;
+    camera.top = halfHBase - shiftY;
+    camera.bottom = -halfHBase - shiftY;
     camera.updateProjectionMatrix();
   }
 

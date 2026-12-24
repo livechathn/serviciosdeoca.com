@@ -472,10 +472,10 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
   assert.ok(maxExact < 1e-6, `t=12 debe ser idéntico a t=0 (diff=${maxExact})`);
   assert.ok(maxWrapPx < 2.0, `Ningún glifo debe moverse > 2 px entre el último cuadro y el primero (max=${maxWrapPx.toFixed(3)} px)`);
 
-  // Verificar encuadre NDC a 300×240 durante todo el despliegue (2.0–4.5 s): ningún centro fuera de [-0.95, 0.95]
-  // Cámara ortográfica en (10, 8.165, 10) mirando (0, -0.18, 0), halfH=2.32, halfW=2.32*(300/240)=2.9
+  // Verificar encuadre NDC de TODAS las esquinas de glifos en los 12 s (24 fps = 288 cuadros) a 300×240:
+  // ninguna esquina pasa de 0.97 en |X| ni en |Y| (cámara con top = halfH - 0.232, bottom = -halfH - 0.232)
   const camPos = [10, 8.165, 10];
-  const camTarget = [0, -0.18, 0];
+  const camTarget = [0, -0.06, 0];
   const fwd = [camTarget[0] - camPos[0], camTarget[1] - camPos[1], camTarget[2] - camPos[2]];
   const fLen = Math.hypot(...fwd);
   const fN = fwd.map((v) => v / fLen);
@@ -484,23 +484,29 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
   const rN = rightRaw.map((v) => v / rLen);
   const uN = [rN[1] * fN[2] - rN[2] * fN[1], rN[2] * fN[0] - rN[0] * fN[2], rN[0] * fN[1] - rN[1] * fN[0]];
   const halfH = 2.32;
+  const shiftY = 0.232;
   const halfW = halfH * (300 / 240);
+  const cornerMargin = 0.11; // semidiagonal real de celda proyectada (cellW/2=0.108, rowH/2=0.088)
 
-  let minYndc = Infinity;
+  let maxAbsYndc = 0;
   let maxAbsXndc = 0;
-  for (let frame = 0; frame <= 60; frame++) {
-    const t = 2.0 + (frame / 60) * 2.5;
+  for (let frame = 0; frame < 288; frame++) {
+    const t = frame / 24;
     const pts = posPorCuadro(t);
     for (const p of pts) {
       const dx = p[0] - camTarget[0];
       const dy = p[1] - camTarget[1];
       const dz = p[2] - camTarget[2];
-      const xNdc = (dx * rN[0] + dy * rN[1] + dz * rN[2]) / halfW;
-      const yNdc = (dx * uN[0] + dy * uN[1] + dz * uN[2]) / halfH;
-      if (yNdc < minYndc) minYndc = yNdc;
-      if (Math.abs(xNdc) > maxAbsXndc) maxAbsXndc = Math.abs(xNdc);
+      const xCam = dx * rN[0] + dy * rN[1] + dz * rN[2];
+      const yCam = dx * uN[0] + dy * uN[1] + dz * uN[2];
+      const xNdcHi = (Math.abs(xCam) + cornerMargin) / halfW;
+      const yNdcTop = (yCam + cornerMargin + shiftY) / halfH;
+      const yNdcBot = (yCam - cornerMargin + shiftY) / halfH;
+      const yMax = Math.max(Math.abs(yNdcTop), Math.abs(yNdcBot));
+      if (yMax > maxAbsYndc) maxAbsYndc = yMax;
+      if (xNdcHi > maxAbsXndc) maxAbsXndc = xNdcHi;
     }
   }
-  assert.ok(minYndc > -0.92, `Recorte inferior en despliegue: min yNDC = ${minYndc.toFixed(3)}`);
-  assert.ok(maxAbsXndc < 0.94, `Recorte lateral en despliegue: max |xNDC| = ${maxAbsXndc.toFixed(3)}`);
+  assert.ok(maxAbsYndc <= 0.97, `Alguna esquina de glifo supera 0.97 en Y NDC: max |yNDC| = ${maxAbsYndc.toFixed(4)}`);
+  assert.ok(maxAbsXndc <= 0.97, `Alguna esquina de glifo supera 0.97 en X NDC: max |xNDC| = ${maxAbsXndc.toFixed(4)}`);
 });
