@@ -1,0 +1,138 @@
+/* Presencia flotante en /login/: escritorio izquierda (ser) / derecha (formulario),
+   celular arriba compacto con formulario completo visible sin desplazarse. */
+
+.login-presence {
+  position: relative;
+  width: min(100%, 270px);
+  aspect-ratio: 1;
+  margin: 0 0 18px -12px;
+  display: grid;
+  place-items: center;
+}
+
+.login-presence .presence-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s ease, opacity 0.4s ease;
+}
+
+.login-presence .presence-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 64px/1 Georgia, serif;
+  color: var(--accent);
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.login-presence[data-canvas-ready="true"] .presence-fallback {
+  display: none;
+}
+
+main {
+  padding: 5vh 25px;
+  gap: 72px;
+}
+
+.intro h1 {
+  margin: 14px 0 12px;
+}
+
+.intro p {
+  margin: 0;
+}
+
+.intro .foot {
+  margin-top: 18px;
+}
+
+@media (max-width: 700px) {
+  header {
+    padding: 12px 0;
+    margin: 0 20px;
+  }
+
+  main {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 10px 20px 16px;
+  }
+
+  .intro {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .login-presence {
+    width: 104px;
+    height: 104px;
+    margin: 0 auto 6px;
+  }
+
+  .login-presence .presence-fallback {
+    font-size: 40px;
+  }
+
+  .intro h1 {
+    font-size: 26px;
+    line-height: 1.08;
+    margin: 4px 0 6px;
+  }
+
+  .intro p {
+    font-size: 12px;
+    line-height: 1.4;
+    max-width: 38ch;
+  }
+
+  .intro .preview {
+    margin-top: 6px;
+  }
+
+  .intro .foot {
+    margin-top: 6px;
+    font-size: 8.5px;
+    line-height: 1.35;
+  }
+
+  form {
+    padding: 14px 0;
+  }
+
+  label {
+    margin-bottom: 4px;
+  }
+
+  input {
+    font-size: 16px;
+    padding: 7px 0;
+    margin-bottom: 12px;
+  }
+
+  #otp {
+    font-size: 24px;
+    letter-spacing: 0.35em;
+  }
+
+  #submit {
+    padding: 12px 14px;
+    margin-top: 4px;
+    min-height: 44px;
+  }
+
+  #status {
+    min-height: 1.8em;
+    margin-top: 8px;
+    line-height: 1.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-presence .presence-canvas {
+    transition: none;
+  }
+}

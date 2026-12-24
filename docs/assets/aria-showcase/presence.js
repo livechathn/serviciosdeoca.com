@@ -73,7 +73,8 @@
   const sync=()=>{cancelAnimationFrame(raf);raf=0;previous=null;
     if(motion.matches)draw(0);else if(paused())draw(elapsed);else if(visible&&!document.hidden)raf=requestAnimationFrame(tick);};
   document.addEventListener('presence-state',event=>{
-    const next=event.detail==='working'?'pulse':event.detail==='answer'&&!aria?'answer':'waiting';
+    const d=event.detail;
+    const next=d==='working'||d==='sent'?'pulse':d==='typing'||d==='breathing'?'breathing':d==='answer'||d==='inside'?'answer':'waiting';
     if(next==='answer'&&state!=='answer')answerAt=elapsed;
     state=next;
     if(motion.matches)draw(elapsed);

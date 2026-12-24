@@ -1,9 +1,10 @@
 import { readFileSync, statSync, existsSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const docs = new URL('../docs/', import.meta.url).pathname;
+const docs = fileURLToPath(new URL('../docs/', import.meta.url));
 const load = path => readFileSync(join(docs, path), 'utf8');
 const brands = ['FRIDAY', 'ARIA', 'ARIS'];
 
@@ -69,4 +70,19 @@ test('rutas locales válidas, y recursos del sitio existentes', () => {
     }
     assert.doesNotMatch(html, /#budget-contact|contact\.(?:css|js)/);
   }
+});
+
+test('login restaura el ser flotante con presence.js sin tocar CSP ni lógica de acceso', () => {
+  const login = load('login/index.html');
+  assert.match(login, /<body\b[^>]*data-world="friday"[^>]*data-presence="aria"/);
+  assert.match(login, /<canvas class="presence-canvas"><\/canvas>/);
+  assert.match(login, /src="\.\.\/assets\/aria-showcase\/presence\.js"/);
+  assert.match(login, /src="\.\.\/assets\/observatory-v03\/login-presence\.js"/);
+  assert.match(login, /href="\.\.\/assets\/observatory-v03\/login-presence\.css"/);
+  for (const id of ['login-form', 'credentials-fields', 'username', 'password', 'otp-fields', 'otp', 'submit', 'status', 'change-account', 'resend']) {
+    assert.match(login, new RegExp(`id="${id}"`), id);
+  }
+  assert.match(login, /connect-src 'self' https:\/\/sar1a\.serviciosdeoca\.com; script-src 'self'; style-src 'self'/);
+  const lpJs = load('assets/observatory-v03/login-presence.js');
+  assert.doesNotMatch(lpJs, /\bfetch\s*\(|XMLHttpRequest|SiteSession|ObservatoryConfig/);
 });
