@@ -512,35 +512,67 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
     }
   }
 
-  // Emparejar cada celda con el hexágono libre MÁS CERCANO a la base de su torre (vecindad local, cero franjas horizontales)
-  const mapUsados = new Uint8Array(total);
-  // Ordenar torres del centro hacia afuera para que la torre central tome el corazón del rombo
-  const ordenTorres = [...FRIDAY_TORRES.keys()].sort((a, b) => FRIDAY_TORRES[a].ring - FRIDAY_TORRES[b].ring);
+  // Asignación óptima hexágono <-> torre por distancia en el plano del suelo (x, z) con cupo exacto:
+  // 1) Ordenar todas las parejas (hex, torre) por distancia y llenar cupos;
+  // 2) Intercambiar pares mientras baje la distancia total (elimina islas sueltas).
+  const cupos = FRIDAY_TORRES.map((tr) => tr.floors * 14);
+  const asignadoA = new Int8Array(total).fill(-1);
+  const parejas = [];
+  for (let m = 0; m < total; m++) {
+    const mp = mapCoords[m];
+    for (let tIdx = 0; tIdx < FRIDAY_TORRES.length; tIdx++) {
+      const tr = FRIDAY_TORRES[tIdx];
+      parejas.push({ m, tIdx, d: Math.hypot(mp.x - tr.cx, mp.z - tr.cz) });
+    }
+  }
+  parejas.sort((a, b) => a.d - b.d);
+  const usadosPorTorre = new Int32Array(FRIDAY_TORRES.length);
+  for (const p of parejas) {
+    if (asignadoA[p.m] !== -1) continue;
+    if (usadosPorTorre[p.tIdx] >= cupos[p.tIdx]) continue;
+    asignadoA[p.m] = p.tIdx;
+    usadosPorTorre[p.tIdx]++;
+  }
+  // Refinamiento por intercambio de pares (2-opt) hasta converger
+  const distMT = (m, tIdx) => Math.hypot(mapCoords[m].x - FRIDAY_TORRES[tIdx].cx, mapCoords[m].z - FRIDAY_TORRES[tIdx].cz);
+  for (let pass = 0; pass < 6; pass++) {
+    let swaps = 0;
+    for (let i = 0; i < total; i++) {
+      const ti = asignadoA[i];
+      const dii = distMT(i, ti);
+      for (let j = i + 1; j < total; j++) {
+        const tj = asignadoA[j];
+        if (ti === tj) continue;
+        if (distMT(i, tj) + distMT(j, ti) + 1e-6 < dii + distMT(j, tj)) {
+          asignadoA[i] = tj;
+          asignadoA[j] = ti;
+          swaps++;
+          break;
+        }
+      }
+    }
+    if (swaps === 0) break;
+  }
+
+  // Dentro de cada torre: los hexágonos más cercanos a la base van a los pisos bajos y despegan primero
   const celdasPorTorre = FRIDAY_TORRES.map(() => []);
   for (const c of cells) celdasPorTorre[c.towerIdx].push(c);
-
-  for (const tIdx of ordenTorres) {
-    const tr = FRIDAY_TORRES[tIdx];
+  const hexPorTorre = FRIDAY_TORRES.map(() => []);
+  for (let m = 0; m < total; m++) {
+    const tIdx = asignadoA[m];
+    hexPorTorre[tIdx].push({ m, d: distMT(m, tIdx) });
+  }
+  for (let tIdx = 0; tIdx < FRIDAY_TORRES.length; tIdx++) {
     const lista = celdasPorTorre[tIdx];
-    // Candidatos libres ordenados por distancia euclidiana a la base (tr.cx, tr.cz)
-    const cands = [];
-    for (let m = 0; m < total; m++) {
-      if (mapUsados[m]) continue;
-      const mp = mapCoords[m];
-      const d = Math.hypot(mp.x - tr.cx, mp.z - tr.cz);
-      cands.push({ m, d });
-    }
-    cands.sort((a, b) => a.d - b.d);
-    const maxDist = cands[Math.min(lista.length - 1, cands.length - 1)]?.d || 1;
-    // Emparejar pisos bajos con hexágonos cercanos al borde y altos con el núcleo para pliegue local continuo
-    lista.sort((a, b) => b.floor - a.floor);
+    const hexes = hexPorTorre[tIdx];
+    hexes.sort((a, b) => a.d - b.d);
+    lista.sort((a, b) => a.floor - b.floor);
+    const maxDist = hexes[hexes.length - 1]?.d || 1;
     for (let k = 0; k < lista.length; k++) {
-      const pick = cands[k];
-      mapUsados[pick.m] = 1;
-      const mp = mapCoords[pick.m];
+      const mp = mapCoords[hexes[k].m];
       lista[k].mx = mp.x;
       lista[k].mz = mp.z;
-      lista[k].rNorm = maxDist > 1e-4 ? clamp01(pick.d / maxDist) : 0;
+      lista[k].rNorm = maxDist > 1e-4 ? clamp01(hexes[k].d / maxDist) : 0;
     }
   }
 

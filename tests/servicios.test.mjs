@@ -815,4 +815,24 @@ test('FRIDAY 14 s: 9 torres al tresbolillo (>=60% silueta visible), mapa continu
   assert.ok(minY >= -0.97, `FRIDAY esquina < -0.97 abajo: ${minY.toFixed(4)}`);
   assert.ok(maxY <= 0.97, `FRIDAY esquina > +0.97 arriba: ${maxY.toFixed(4)}`);
   assert.ok(maxX <= 0.97, `FRIDAY esquina > 0.97 en X NDC: ${maxX.toFixed(4)}`);
+
+  // Prueba de continuidad del mapa (sin cortes blancos horizontales de lado a lado en 4.2, 4.6 y 12.0 s)
+  for (const tCheck of [4.2, 4.6, 12.0]) {
+    const pts = posPorCuadro(tCheck);
+    const ys = pts.map((p) => {
+      const dx = p[0] - camTarget[0];
+      const dy = p[1] - camTarget[1];
+      const dz = p[2] - camTarget[2];
+      return (dx * uN[0] + dy * uN[1] + dz * uN[2] - shiftY) / halfH;
+    });
+    const yLo = Math.min(...ys);
+    const yHi = Math.max(...ys);
+    const bandas = 10;
+    for (let b = 0; b < bandas; b++) {
+      const b0 = yLo + (b / bandas) * (yHi - yLo);
+      const b1 = yLo + ((b + 1) / bandas) * (yHi - yLo);
+      const count = ys.filter((y) => y >= b0 && y <= b1).length;
+      assert.ok(count > 0, `Corte horizontal vacío en FRIDAY t=${tCheck} s, banda ${b}/${bandas}`);
+    }
+  }
 });
