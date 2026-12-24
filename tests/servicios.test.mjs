@@ -26,7 +26,7 @@ test('los tres niveles se leen en orden ARIA -> ARIS -> FRIDAY con ejemplos, sin
 test('el hero conserva el texto y clases de la portada histórica sin los CTA retirados', () => {
   const hero = load('index.html').match(/<section class="hero">[\s\S]*?<\/section>/)?.[0];
   assert.ok(hero);
-  assert.match(hero, /<h1 class="logo glitch-text" data-text="SERVICIOS DE OCA">SERVICIOS DE OCA<\/h1>/);
+  assert.match(hero, /<h1 class="logo glitch-text" data-text="SERVICIOS DE&nbsp;OCA">SERVICIOS DE&nbsp;OCA<\/h1>/);
   assert.match(hero, /Su propia inteligencia\. Sus propias reglas\./);
   assert.match(hero, /Custom ARIA · Implementación \+ mantenimiento · BYO API keys/);
   assert.doesNotMatch(hero, /<a\b|hero-copy|#budget-contact/);
