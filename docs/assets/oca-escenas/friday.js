@@ -69,7 +69,7 @@ function easeInOutCubic(x) {
  * - Al regreso desaparece ANTES de que despegue la piel (pGrow <= 0.94 -> 0).
  */
 export function factorNucleoTorre(pGrow, enRegreso) {
-  const s = enRegreso ? smooth(0.94, 1.0, pGrow) : smooth(0.88, 1.0, pGrow);
+  const s = enRegreso ? smooth(0.985, 1.0, pGrow) : smooth(0.96, 1.0, pGrow);
   return Math.min(pGrow, s);
 }
 
@@ -512,12 +512,36 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
     }
   }
 
-  // Emparejar cada celda con un hexágono del rombo continuo cercano
-  const cellsSorted = [...cells].sort((a, b) => a.tq - b.tq || a.ts - b.ts);
-  const mapSorted = [...mapCoords].sort((a, b) => a.q - b.q || a.s - b.s);
-  for (let i = 0; i < total; i++) {
-    cellsSorted[i].mx = mapSorted[i].x;
-    cellsSorted[i].mz = mapSorted[i].z;
+  // Emparejar cada celda con el hexágono libre MÁS CERCANO a la base de su torre (vecindad local, cero franjas horizontales)
+  const mapUsados = new Uint8Array(total);
+  // Ordenar torres del centro hacia afuera para que la torre central tome el corazón del rombo
+  const ordenTorres = [...FRIDAY_TORRES.keys()].sort((a, b) => FRIDAY_TORRES[a].ring - FRIDAY_TORRES[b].ring);
+  const celdasPorTorre = FRIDAY_TORRES.map(() => []);
+  for (const c of cells) celdasPorTorre[c.towerIdx].push(c);
+
+  for (const tIdx of ordenTorres) {
+    const tr = FRIDAY_TORRES[tIdx];
+    const lista = celdasPorTorre[tIdx];
+    // Candidatos libres ordenados por distancia euclidiana a la base (tr.cx, tr.cz)
+    const cands = [];
+    for (let m = 0; m < total; m++) {
+      if (mapUsados[m]) continue;
+      const mp = mapCoords[m];
+      const d = Math.hypot(mp.x - tr.cx, mp.z - tr.cz);
+      cands.push({ m, d });
+    }
+    cands.sort((a, b) => a.d - b.d);
+    const maxDist = cands[Math.min(lista.length - 1, cands.length - 1)]?.d || 1;
+    // Emparejar pisos bajos con hexágonos cercanos al borde y altos con el núcleo para pliegue local continuo
+    lista.sort((a, b) => b.floor - a.floor);
+    for (let k = 0; k < lista.length; k++) {
+      const pick = cands[k];
+      mapUsados[pick.m] = 1;
+      const mp = mapCoords[pick.m];
+      lista[k].mx = mp.x;
+      lista[k].mz = mp.z;
+      lista[k].rNorm = maxDist > 1e-4 ? clamp01(pick.d / maxDist) : 0;
+    }
   }
 
   const lambdaCell = cells.find((c) => c.towerId === 'ventas' && c.floor === c.floors - 1 && c.face === 'roof');
@@ -661,7 +685,15 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
     for (let i = 0; i < total; i++) {
       const c = cells[i];
       const pMap = st.mapaProg;
-      const pGrow = st.crecimientoPorAnillo[c.ring];
+      // Escalonamiento local por distancia a la base de su torre (invertido al regresar, cero cortes de lado a lado)
+      let pGrow;
+      if (st.enRegreso) {
+        const iniR = 11.05 + (2 - c.ring) * 0.22 + (1 - c.rNorm) * 0.22;
+        pGrow = 1 - easeInOutCubic(clamp01((t - iniR) / 0.93));
+      } else {
+        const ini = 4.0 + c.ring * 0.52 + c.rNorm * 0.34;
+        pGrow = easeOutCubic(clamp01((t - ini) / 1.31));
+      }
 
       const th = c.sTheta + (c.isLambda ? Math.sin(faseCiclo * 2) * 0.07 : sphereSpin);
       const wave = 0.028 * Math.sin(c.sPhi * 5 + th * 2 - faseCiclo * 4);

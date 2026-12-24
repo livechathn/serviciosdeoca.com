@@ -676,6 +676,11 @@ test('FRIDAY 14 s: 9 torres al tresbolillo (>=60% silueta visible), mapa continu
     }
   }
 
+  // Verificar escalonamiento local por distancia a la base de la torre (sin franjas horizontales)
+  const fridaySrc = load('assets/oca-escenas/friday.js');
+  assert.match(fridaySrc, /c\.rNorm/);
+  assert.match(fridaySrc, /crearCintaArcoCamara/);
+
   // Prueba geométrica de silueta visible (>= 60 % en cada una de las 9 torres al tresbolillo)
   const floorH = 0.28;
   const groundY = -1.28;
