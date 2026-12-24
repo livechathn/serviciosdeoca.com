@@ -247,7 +247,7 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
         this.position = { set() {} };
         this.rotation = { set() {}, setFromQuaternion() {}, x: 0, y: 0 };
         this.quaternion = { copy() {} };
-        this.scale = { setScalar() {} };
+        this.scale = { setScalar() {}, set() {} };
         this.matrix = {};
       }
       updateMatrix() {}
@@ -441,7 +441,7 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
           this.position = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
           this.rotation = { set() {}, setFromQuaternion() {}, x: 0, y: 0 };
           this.quaternion = { copy() {} };
-          this.scale = { setScalar() {} };
+          this.scale = { setScalar() {}, set() {} };
           this.matrix = {};
         }
         updateMatrix() { this.matrix = [this.position.x, this.position.y, this.position.z]; }
@@ -471,4 +471,36 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
   const maxWrapPx = Math.max(...pZero.map((p, i) => distPx(p, pLast[i])));
   assert.ok(maxExact < 1e-6, `t=12 debe ser idéntico a t=0 (diff=${maxExact})`);
   assert.ok(maxWrapPx < 2.0, `Ningún glifo debe moverse > 2 px entre el último cuadro y el primero (max=${maxWrapPx.toFixed(3)} px)`);
+
+  // Verificar encuadre NDC a 300×240 durante todo el despliegue (2.0–4.5 s): ningún centro fuera de [-0.95, 0.95]
+  // Cámara ortográfica en (10, 8.165, 10) mirando (0, -0.18, 0), halfH=2.32, halfW=2.32*(300/240)=2.9
+  const camPos = [10, 8.165, 10];
+  const camTarget = [0, -0.18, 0];
+  const fwd = [camTarget[0] - camPos[0], camTarget[1] - camPos[1], camTarget[2] - camPos[2]];
+  const fLen = Math.hypot(...fwd);
+  const fN = fwd.map((v) => v / fLen);
+  const rightRaw = [fN[1] * 0 - fN[2] * 1, fN[2] * 0 - fN[0] * 0, fN[0] * 1 - fN[1] * 0];
+  const rLen = Math.hypot(...rightRaw);
+  const rN = rightRaw.map((v) => v / rLen);
+  const uN = [rN[1] * fN[2] - rN[2] * fN[1], rN[2] * fN[0] - rN[0] * fN[2], rN[0] * fN[1] - rN[1] * fN[0]];
+  const halfH = 2.32;
+  const halfW = halfH * (300 / 240);
+
+  let minYndc = Infinity;
+  let maxAbsXndc = 0;
+  for (let frame = 0; frame <= 60; frame++) {
+    const t = 2.0 + (frame / 60) * 2.5;
+    const pts = posPorCuadro(t);
+    for (const p of pts) {
+      const dx = p[0] - camTarget[0];
+      const dy = p[1] - camTarget[1];
+      const dz = p[2] - camTarget[2];
+      const xNdc = (dx * rN[0] + dy * rN[1] + dz * rN[2]) / halfW;
+      const yNdc = (dx * uN[0] + dy * uN[1] + dz * uN[2]) / halfH;
+      if (yNdc < minYndc) minYndc = yNdc;
+      if (Math.abs(xNdc) > maxAbsXndc) maxAbsXndc = Math.abs(xNdc);
+    }
+  }
+  assert.ok(minYndc > -0.92, `Recorte inferior en despliegue: min yNDC = ${minYndc.toFixed(3)}`);
+  assert.ok(maxAbsXndc < 0.94, `Recorte lateral en despliegue: max |xNDC| = ${maxAbsXndc.toFixed(3)}`);
 });

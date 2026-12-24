@@ -100,12 +100,12 @@ export function evaluarEstadoAris(tRaw) {
     return easeInOutCubic(clamp01((t - inicio) / dur));
   });
 
-  // Techo a dos aguas en las 4 casas (1 = tejado pronunciado, 0 = techo plano en edificio)
+  // Techo a dos aguas en las 4 casas: se aplana antes de encajar en la torre (cero rojo asomando en 5.0 s)
   const techoPitched = [0, 1, 2, 3, 4].map((f) => {
     if (f === 0 || enRegreso) return 0;
     const aparece = casasProg[f];
-    const aplanaInicio = f < 4 ? 4.2 + (f - 1) * 0.34 : 5.38;
-    const aplana = easeInOutCubic(clamp01((t - aplanaInicio) / 0.36));
+    const aplanaInicio = 3.92 + (f - 1) * 0.28;
+    const aplana = easeInOutCubic(clamp01((t - aplanaInicio) / 0.34));
     return aparece * (1 - aplana);
   });
 
@@ -277,22 +277,22 @@ function crearMaterialCeldas(THREE, atlas) {
 export function construirEscenaAris(THREE, atlas, compacto) {
   const scene = new THREE.Scene();
 
-  // Cámara isométrica fija, ~35 % más cercana para que la figura llene la tarjeta sin exceso de aire
+  // Cámara isométrica fija, ~35 % más cercana y con aire inferior (sin recorte en despliegue)
   const halfHBase = 2.32;
   const camera = new THREE.OrthographicCamera(-halfHBase, halfHBase, halfHBase, -halfHBase, 0.1, 40);
   camera.position.set(10, 8.165, 10);
-  camera.lookAt(0, -0.06, 0);
+  camera.lookAt(0, -0.18, 0);
 
   const root = new THREE.Group();
   scene.add(root);
 
-  // Rejilla isométrica sutil en el suelo
-  const groundY = -1.56;
+  // Rejilla isométrica sutil en el suelo (elevada +0.26 para aire inferior sin achicar la figura)
+  const groundY = -1.3;
   const gridPts = [];
   for (let gx = -4; gx <= 4; gx++) {
     for (let gz = -4; gz <= 4; gz++) {
-      if (Math.abs(gx) + Math.abs(gz) <= 6) {
-        gridPts.push(gx * 0.42, groundY, gz * 0.42);
+      if (Math.abs(gx) + Math.abs(gz) <= 5) {
+        gridPts.push(gx * 0.4, groundY, gz * 0.4);
       }
     }
   }
@@ -301,8 +301,8 @@ export function construirEscenaAris(THREE, atlas, compacto) {
   const gridMat = new THREE.PointsMaterial({ color: 0xc8b6d6, size: compacto ? 2.6 : 3.2, sizeAttenuation: false });
   root.add(new THREE.Points(gridGeo, gridMat));
 
-  // Huella perimetral del suelo
-  const footprint = 1.46;
+  // Huella perimetral del suelo (oculta detrás del ser en 0–1.5 s; aparece al desplegar arquitectura)
+  const footprint = 1.38;
   const footGeo = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(-footprint, groundY, -footprint),
     new THREE.Vector3(footprint, groundY, -footprint),
@@ -310,33 +310,37 @@ export function construirEscenaAris(THREE, atlas, compacto) {
     new THREE.Vector3(-footprint, groundY, footprint),
     new THREE.Vector3(-footprint, groundY, -footprint),
   ]);
-  const footMat = new THREE.LineBasicMaterial({ color: 0x7025b6, transparent: true, opacity: 0.34 });
-  root.add(new THREE.Line(footGeo, footMat));
+  const footMat = new THREE.LineBasicMaterial({ color: 0x7025b6, transparent: true, opacity: 0.0 });
+  const footLine = new THREE.Line(footGeo, footMat);
+  footLine.visible = false;
+  root.add(footLine);
 
-  // Anillos hexagonales exteriores del ser inicial (como la presencia de ARIA)
+  // Anillos hexagonales exteriores del ser inicial (orientados en el plano de cámara, nunca como cuadrado)
   const hexShellGroup = new THREE.Group();
   const hexShellGeos = [];
   const hexShellMats = [];
   for (let ring = 0; ring < 3; ring++) {
     const pts = [];
-    const r = 1.18 + ring * 0.22;
+    const r = 1.2 + ring * 0.2;
     for (let k = 0; k <= 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
+      const a = (k / 6) * Math.PI * 2 + ring * 0.18;
       pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
     }
     const g = new THREE.BufferGeometry().setFromPoints(pts);
     const m = new THREE.LineBasicMaterial({
       color: ring === 0 ? 0xd1092b : 0x7025b6,
       transparent: true,
-      opacity: 0.32 - ring * 0.05,
+      opacity: 0.3 - ring * 0.05,
     });
     const line = new THREE.Line(g, m);
-    line.rotation.set(0.35 * ring, 0.785 + ring * 0.25, 0);
+    // Orientado frente a la cámara isométrica (45° en Y, ~35° en X) para leerse como hexágono nítido
+    line.rotation.set(-0.55 + ring * 0.12, Math.PI / 4 + ring * 0.14, 0);
     hexShellGroup.add(line);
     hexShellGeos.push(g);
     hexShellMats.push(m);
   }
-  hexShellGroup.position.set(0, 0.14, 0);
+  const sphereCenterY = 0.26;
+  hexShellGroup.position.set(0, sphereCenterY, 0);
   root.add(hexShellGroup);
 
   // Líneas horizontales de losa entre pisos del edificio (marcan los 5 niveles como en la maqueta)
@@ -397,13 +401,13 @@ export function construirEscenaAris(THREE, atlas, compacto) {
   const hexMixes = new Float32Array(total);
   const badges = new Float32Array(total);
 
-  // Posiciones de las 4 casas bien separadas alrededor del núcleo plano central (t = 3–4 s)
+  // Posiciones de las 4 casas más recogidas alrededor del núcleo plano (cero recorte inferior en 2.4–4.2 s)
   const houseOffsets = [
-    { x: 0.0, y: groundY + 0.03, z: 0.0 },       // 0: núcleo plano en el suelo (NO parece 5ta casa)
-    { x: -1.32, y: groundY + 0.3, z: 1.05 },     // 1: casa SW
-    { x: 1.32, y: groundY + 0.3, z: 1.05 },      // 2: casa SE
-    { x: -1.26, y: groundY + 0.3, z: -1.08 },    // 3: casa NW
-    { x: 1.26, y: groundY + 0.3, z: -1.08 },     // 4: casa NE (encaja al final con medio hexágono)
+    { x: 0.0, y: groundY + 0.03, z: 0.0 },       // 0: núcleo plano en el suelo (solo se cuentan 4 casas)
+    { x: -1.04, y: groundY + 0.32, z: 0.68 },    // 1: casa SW
+    { x: 1.04, y: groundY + 0.32, z: 0.68 },     // 2: casa SE
+    { x: -1.02, y: groundY + 0.32, z: -0.78 },   // 3: casa NW
+    { x: 1.02, y: groundY + 0.32, z: -0.78 },    // 4: casa NE (encaja al final con medio hexágono)
   ];
 
   const cells = [];
@@ -463,20 +467,22 @@ export function construirEscenaAris(THREE, atlas, compacto) {
         idx++;
       }
     }
-    // 3) Techo (+Y, 4×4 = 16: techo pronunciado a dos aguas en casas, plano en edificio)
+    // 3) Techo (+Y, 4×4 = 16: dos faldones cerrados como papel plegado en casas, losa plana en edificio)
     for (let rz = 0; rz < 4; rz++) {
       for (let rx = 0; rx < 4; rx++) {
-        const lx = -0.63 + rx * 0.42;
+        // Dos faldones simétricos cerrados hasta la cumbrera x=0 (sin huecos blancos ni cumbrera abierta)
+        const lxFlat = -0.63 + rx * 0.42;
+        const lxPitched = rx === 0 ? -0.61 : rx === 1 ? -0.21 : rx === 2 ? 0.21 : 0.61;
         const lz = -0.63 + rz * 0.42;
-        const ly = rowH * 1.55;
+        const ly = rowH * 1.54;
         const slopeSide = rx < 2 ? -1 : 1;
-        // Techo a dos aguas bien pronunciado (cumbrera alta al centro en x=0)
-        const ridgeHeight = (1 - Math.abs(lx) / 0.88) * 0.72;
+        const ridgeHeight = rx === 1 || rx === 2 ? 0.44 : 0.16;
         cells.push({
           idx,
           floor,
           face: 'roof',
-          lx,
+          lx: lxFlat,
+          lxPitched,
           ly,
           lz,
           rx: -Math.PI / 2,
@@ -593,9 +599,15 @@ export function construirEscenaAris(THREE, atlas, compacto) {
       });
     }
 
-    // Líneas horizontales de losa visibles cuando el edificio está apilado
-    const apilGlobal = st.enRegreso ? 1 - st.regreso : st.apiladoProg[4];
-    slabMat.opacity = Math.max(0, apilGlobal * 0.65);
+    // Huella isométrica solo visible en fases arquitectónicas (nunca como cuadrado detrás del ser)
+    const footOp = (1 - st.hexMix) * 0.34;
+    footLine.visible = footOp > 0.02;
+    footMat.opacity = footOp;
+
+    // Líneas horizontales de losa se recogen junto con el inicio del regreso (cero líneas flotando en 10.8–11.4 s)
+    const slabVis = st.enRegreso ? 1 - smooth(10.0, 10.22, t) : smooth(5.65, 6.0, t);
+    slabLines.visible = slabVis > 0.02;
+    slabMat.opacity = Math.max(0, slabVis * 0.65);
 
     // Eje vertical de 5 ventanas (x alineado a columna 4: -halfW + 4.5 * stepCol)
     const winX = -halfW + 4.5 * stepCol;
@@ -641,10 +653,10 @@ export function construirEscenaAris(THREE, atlas, compacto) {
       const wave = 0.03 * Math.sin(c.sPhi * 5 + th * 2 - faseCiclo * 4);
       const rS = sphereR * breath * (1 + wave) + (c.isLambda ? 0.11 : 0);
       const sx = Math.sin(c.sPhi) * Math.sin(th) * rS;
-      const sy = Math.cos(c.sPhi) * rS + 0.14;
+      const sy = Math.cos(c.sPhi) * rS + sphereCenterY;
       const sz = Math.sin(c.sPhi) * Math.cos(th) * rS;
 
-      vNormal.set(sx, sy - 0.14, sz).normalize();
+      vNormal.set(sx, sy - sphereCenterY, sz).normalize();
       vLook.set(sx + vNormal.x, sy + vNormal.y, sz + vNormal.z);
       mRot.lookAt(vLook, vPos.set(sx, sy, sz), vUp);
       qSphere.setFromRotationMatrix(mRot);
@@ -686,18 +698,21 @@ export function construirEscenaAris(THREE, atlas, compacto) {
         qArch.setFromEuler(eArch);
         qFinal.copy(qArch).slerp(qSphere, c.isLambda ? st.regreso : pRet);
       } else {
-        // 2) CUATRO CASAS (f=1..4) con techo a dos aguas + puerta, y núcleo plano (f=0) en el suelo
+        // 2) CUATRO CASAS (f=1..4) con faldones cerrados + puerta, y núcleo plano (f=0) en el suelo
         const hOff = houseOffsets[f];
-        const houseScale = f === 0 ? 0.72 : 0.64;
+        const houseScale = f === 0 ? 0.68 : 0.62;
         const flatY = f === 0 ? c.ly * 0.12 : c.ly * houseScale;
-        const hx = hOff.x + c.lx * houseScale + st.tironLateral[f];
+        const lxCasa = c.face === 'roof' && pPitch > 0.001
+          ? c.lx + (c.lxPitched - c.lx) * pPitch
+          : c.lx;
+        const hx = hOff.x + lxCasa * houseScale + st.tironLateral[f];
         let hy = hOff.y + flatY + st.saltoGlitchY[f];
         const hz = hOff.z + c.lz * houseScale;
         let pitchTilt = 0;
 
         if (c.face === 'roof' && pPitch > 0.001) {
           hy += c.ridgeHeight * houseScale * pPitch;
-          pitchTilt = c.slopeSide * 0.66 * pPitch;
+          pitchTilt = c.slopeSide * 0.62 * pPitch;
         }
 
         const cx = hx + (bx - hx) * pApil;
@@ -737,14 +752,22 @@ export function construirEscenaAris(THREE, atlas, compacto) {
         }
       }
 
-      // Escala: en el ser, hexágonos amplios que forman piel continua; en techos de casas, más anchos para cubrir el tejado
+      // Escala: en el ser, hexágonos continuos; en faldones de techo, paneles cerrados sin huecos blancos
       const scaleSer = c.isLambda ? 1.55 : 1.32;
-      const scaleArq = c.isLambda ? 1.38 : c.face === 'roof' ? (1.58 + 0.22 * pPitch) : 1.0;
-      const scaleFinal = scaleSer + (scaleArq - scaleSer) * archMix;
+      if (c.face === 'roof') {
+        const sxArq = 2.02 + 0.34 * pPitch;
+        const syArq = 2.42 + 0.18 * pPitch;
+        const sxF = scaleSer + (sxArq - scaleSer) * archMix;
+        const syF = scaleSer + (syArq - scaleSer) * archMix;
+        dummy.scale.set(sxF, syF, 1);
+      } else {
+        const scaleArq = c.isLambda ? 1.38 : 1.0;
+        const scaleFinal = scaleSer + (scaleArq - scaleSer) * archMix;
+        dummy.scale.setScalar(scaleFinal);
+      }
 
       dummy.position.set(px, py, pz);
       dummy.quaternion.copy(qFinal);
-      dummy.scale.setScalar(scaleFinal);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 
@@ -758,15 +781,16 @@ export function construirEscenaAris(THREE, atlas, compacto) {
         tmpBg.copy(colSkinBg).lerp(colPlumDeep, archMix);
         tmpInk.copy(colViolet).lerp(colLavender, archMix);
         if (stationGlow > 0.05 && c.row === 1) {
-          // Trazo escarlata sutil en la franja activada
           tmpInk.lerp(colScarlet, stationGlow * 0.72);
         }
       } else if (c.face === 'roof') {
         tmpBg.copy(colSkinBg).lerp(colRoof, archMix);
         tmpInk.copy(colPlum).lerp(colViolet, archMix * 0.65);
-        if (pPitch > 0.1) {
-          tmpBg.lerp(colRoofHouse, pPitch * 0.88);
-          tmpInk.lerp(colWhite, pPitch * 0.9);
+        // Rojo de tejado solo mientras es casa independiente (se retira antes de encajar en 5.0 s)
+        const roofRed = pPitch * (1 - pApil);
+        if (roofRed > 0.05) {
+          tmpBg.lerp(colRoofHouse, roofRed * 0.92);
+          tmpInk.lerp(colWhite, roofRed * 0.92);
         }
       } else {
         tmpBg.copy(colSkinBg).lerp(colWhite, archMix);
