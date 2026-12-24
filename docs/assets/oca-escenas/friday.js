@@ -2,11 +2,12 @@
  * Escena FRIDAY · Parte 1C («La piel se vuelve arquitectura» — Ciudad, 14 s).
  * Conservación total de la materia (490 celdas-glifo en un único InstancedMesh):
  *   0.0–2.0 s  : El ser de piel hexagonal regular 1:1 respira (la λ escarlata vive en su piel frontal).
- *   2.0–4.0 s  : La piel se abre y cae como UN mapa continuo de hexágonos que cubre todo el suelo.
- *   4.0–7.0 s  : Nueve torres al tresbolillo (altas atrás, bajas adelante; núcleo opaco interior)
- *                crecen en ola desde el centro hacia los bordes.
- *   7.0–9.0 s  : Al alcanzar su altura la última torre, la λ cruza el vacío entre azoteas y
- *                despierta la red con arcos gruesos Ventas -> Inventario -> Contabilidad -> Ventas.
+ *   2.0–4.0 s  : La piel se abre y cae como UN mapa continuo de hexágonos con contorno isométrico completo.
+ *   4.0–7.0 s  : Nueve torres al tresbolillo (altas atrás, bajas adelante) crecen en ola desde el centro;
+ *                cada núcleo opaco interior aparece solo a la altura cuyos glifos ya aterrizaron y
+ *                desaparece antes de despegar la piel.
+ *   7.0–9.0 s  : Al alcanzar su altura la última torre, la λ cruza el vacío entre azoteas (dejando celda
+ *                clara en Ventas) y despierta la red con arcos de grosor uniforme orientados a cámara.
  *   9.0–11.0 s : Ciudad quieta con arcos y grupos encendidos.
  *  11.0–14.0 s : Los arcos se recogen y las torres regresan al ser respirando (cierre C∞ 14 -> 0, <2 px).
  */
@@ -27,16 +28,13 @@ function desdeSQ(s, q) {
 // 9 torres al tresbolillo en (s, q, pisos): altas atrás (q<0), medias en medio (q=0), bajas adelante (q>0)
 // Total pisos = 5+7+5 + 4+3+3+4 + 2+2 = 35 pisos × 14 celdas/piso = 490 celdas-glifo
 export const FRIDAY_TORRES = [
-  // Fila trasera (altas)
   { id: 'atras_o', s: -1.1, q: -1.42, floors: 5, halfW: 0.27, ring: 1, grupo: 1 },
   { id: 'inventario', s: 0.0, q: -1.42, floors: 7, halfW: 0.3, ring: 0, grupo: 1 },
   { id: 'atras_e', s: 1.1, q: -1.42, floors: 5, halfW: 0.27, ring: 1, grupo: 2 },
-  // Fila media
   { id: 'medio_oo', s: -1.65, q: 0.0, floors: 4, halfW: 0.25, ring: 2, grupo: 0 },
   { id: 'medio_o', s: -0.55, q: 0.0, floors: 3, halfW: 0.25, ring: 1, grupo: 1 },
   { id: 'medio_e', s: 0.55, q: 0.0, floors: 3, halfW: 0.25, ring: 1, grupo: 2 },
   { id: 'medio_ee', s: 1.65, q: 0.0, floors: 4, halfW: 0.25, ring: 2, grupo: 2 },
-  // Fila frontal (bajas, estaciones Ventas y Contabilidad bien separadas y despejadas)
   { id: 'ventas', s: -1.1, q: 1.36, floors: 2, halfW: 0.27, ring: 2, grupo: 0 },
   { id: 'contabilidad', s: 1.1, q: 1.36, floors: 2, halfW: 0.27, ring: 2, grupo: 2 },
 ].map((tr) => {
@@ -66,6 +64,16 @@ function easeInOutCubic(x) {
 }
 
 /**
+ * Factor de altura del núcleo opaco de una torre según su progreso de crecimiento:
+ * - Solo crece una vez que los glifos ya aterrizaron en la torre (pGrow >= 0.88).
+ * - Al regreso desaparece ANTES de que despegue la piel (pGrow <= 0.94 -> 0).
+ */
+export function factorNucleoTorre(pGrow, enRegreso) {
+  const s = enRegreso ? smooth(0.94, 1.0, pGrow) : smooth(0.88, 1.0, pGrow);
+  return Math.min(pGrow, s);
+}
+
+/**
  * Evaluador determinista de fases de FRIDAY en t ∈ [0, 14].
  */
 export function evaluarEstadoFriday(tRaw) {
@@ -73,7 +81,7 @@ export function evaluarEstadoFriday(tRaw) {
   const enRegreso = t >= 11.0;
   const regreso = smooth(11.0, 14.0, t);
 
-  // Despliegue de piel a UN mapa continuo de hexágonos (2.0–4.0 s)
+  // Despliegue de piel a UN mapa continuo con contorno de rombo isométrico (2.0–4.0 s)
   const mapaProg = enRegreso
     ? 1 - easeInOutCubic(clamp01((t - 11.6) / 2.35))
     : easeInOutCubic(clamp01((t - 2.0) / 1.85));
@@ -89,11 +97,14 @@ export function evaluarEstadoFriday(tRaw) {
     return easeOutCubic(clamp01((t - ini) / dur));
   });
 
+  // Factor de núcleo opaco por anillo (nunca supera los pisos con glifos ya aterrizados)
+  const nucleoPorAnillo = crecimientoPorAnillo.map((pGrow) => factorNucleoTorre(pGrow, enRegreso));
+
   // Conexiones entre azoteas (7.0–9.0 s), sostenidas 9.0–11.0 s, recogidas 11.0–11.24 s
   const apagar = 1 - smooth(11.0, 11.24, t);
-  const arco1 = smooth(6.95, 7.65, t) * apagar; // Ventas -> Inventario (salto clave sobre el vacío)
-  const arco2 = smooth(7.55, 8.25, t) * apagar; // Inventario -> Contabilidad
-  const arco3 = smooth(8.2, 8.95, t) * apagar;  // Confirmación Contabilidad -> Ventas
+  const arco1 = smooth(6.95, 7.65, t) * apagar;
+  const arco2 = smooth(7.55, 8.25, t) * apagar;
+  const arco3 = smooth(8.2, 8.95, t) * apagar;
 
   const grupos = [
     smooth(6.85, 7.1, t) * apagar,
@@ -102,7 +113,6 @@ export function evaluarEstadoFriday(tRaw) {
   ];
 
   const viajeProg = t < 6.95 ? 0 : t <= 9.0 ? (t - 6.95) / 2.05 : t <= 11.0 ? 1 : 0;
-
   const hexMix = 1 - Math.max(mapaProg, crecimientoPorAnillo[0]);
 
   let fase = 'respira';
@@ -120,6 +130,7 @@ export function evaluarEstadoFriday(tRaw) {
     hexMix,
     mapaProg,
     crecimientoPorAnillo,
+    nucleoPorAnillo,
     arcos: [arco1, arco2, arco3],
     grupos,
     viajeProg,
@@ -219,20 +230,34 @@ function muestrearArco(a, b, altura, pasos) {
 }
 
 /**
- * Construye una cinta 3D gruesa (triángulos) para un arco escarlata visible en WebGL.
+ * Cinta 3D orientada a la cámara ortográfica fija:
+ * N = normalize(cross(T, V)) garantiza el MISMO grosor en pantalla para los tres arcos sin importar su ángulo.
  */
-function crearCintaArco(THREE, pts, ancho = 0.034) {
+function crearCintaArcoCamara(THREE, pts, viewDir, ancho = 0.025) {
   const segs = pts.length - 1;
   const verts = new Float32Array(pts.length * 2 * 3);
   for (let i = 0; i < pts.length; i++) {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    const tx = next[0] - prev[0];
+    const ty = next[1] - prev[1];
+    const tz = next[2] - prev[2];
+    // cross(T, V)
+    let nx = ty * viewDir[2] - tz * viewDir[1];
+    let ny = tz * viewDir[0] - tx * viewDir[2];
+    let nz = tx * viewDir[1] - ty * viewDir[0];
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    nx = (nx / nLen) * ancho;
+    ny = (ny / nLen) * ancho;
+    nz = (nz / nLen) * ancho;
+
     const p = pts[i];
-    // Desplazamiento perpendicular vertical+lateral para verse gruesa desde cámara isométrica
-    verts[i * 6] = p[0];
-    verts[i * 6 + 1] = p[1] + ancho;
-    verts[i * 6 + 2] = p[2];
-    verts[i * 6 + 3] = p[0];
-    verts[i * 6 + 4] = p[1] - ancho;
-    verts[i * 6 + 5] = p[2];
+    verts[i * 6] = p[0] + nx;
+    verts[i * 6 + 1] = p[1] + ny;
+    verts[i * 6 + 2] = p[2] + nz;
+    verts[i * 6 + 3] = p[0] - nx;
+    verts[i * 6 + 4] = p[1] - ny;
+    verts[i * 6 + 5] = p[2] - nz;
   }
   const indices = [];
   for (let i = 0; i < segs; i++) {
@@ -266,25 +291,42 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
   camera.position.set(10, 8.165, 10);
   camera.lookAt(0, -0.14, 0);
 
+  // Dirección de vista fija normalizada para arcos de grosor uniforme en pantalla
+  const vRaw = [-10, -8.305, -10];
+  const vLen = Math.hypot(...vRaw);
+  const viewDir = vRaw.map((v) => v / vLen);
+
   const root = new THREE.Group();
   scene.add(root);
 
   const groundY = -1.28;
   const floorH = 0.28;
 
-  // Rejilla isométrica amplia (~80 % de la tarjeta)
+  // Rejilla isométrica de rombo en el suelo (misma perspectiva que ARIS y ARIA)
   const gridPts = [];
   for (let gx = -5; gx <= 5; gx++) {
     for (let gz = -5; gz <= 5; gz++) {
-      if (Math.abs(gx) + Math.abs(gz) <= 7) {
-        gridPts.push(gx * 0.36, groundY, gz * 0.36);
-      }
+      gridPts.push(gx * 0.36, groundY, gz * 0.36);
     }
   }
   const gridGeo = new THREE.BufferGeometry();
   gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPts, 3));
   const gridMat = new THREE.PointsMaterial({ color: 0xc8b6d6, size: compacto ? 2.4 : 3.0, sizeAttenuation: false });
   root.add(new THREE.Points(gridGeo, gridMat));
+
+  // Contorno fino de rombo isométrico del suelo (visible en mapa y ciudad, oculto detrás del ser)
+  const mapRadius = 1.74;
+  const footGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-mapRadius, groundY + 0.005, -mapRadius),
+    new THREE.Vector3(mapRadius, groundY + 0.005, -mapRadius),
+    new THREE.Vector3(mapRadius, groundY + 0.005, mapRadius),
+    new THREE.Vector3(-mapRadius, groundY + 0.005, mapRadius),
+    new THREE.Vector3(-mapRadius, groundY + 0.005, -mapRadius),
+  ]);
+  const footMat = new THREE.LineBasicMaterial({ color: 0x7025b6, transparent: true, opacity: 0.0 });
+  const footLine = new THREE.Line(footGeo, footMat);
+  footLine.visible = false;
+  root.add(footLine);
 
   // Tres anillos hexagonales exteriores del ser inicial
   const hexShellGroup = new THREE.Group();
@@ -313,18 +355,29 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
   hexShellGroup.position.set(0, sphereCenterY, 0);
   root.add(hexShellGroup);
 
-  // Núcleos opacos interiores de las 9 torres (evitan ver torres de atrás por rendijas; ocultos en ser y mapa)
+  // Núcleos opacos interiores (ligeramente menores que cada torre; aparecen solo cuando los glifos ya aterrizaron)
   const coreMat = new THREE.MeshBasicMaterial({ color: 0x351745, depthWrite: true });
+  const roofCapMat = new THREE.MeshBasicMaterial({ color: 0xf4edf7, depthWrite: true });
   const towerCores = FRIDAY_TORRES.map((tr) => {
     const hTotal = tr.floors * floorH;
-    const g = new THREE.BoxGeometry(tr.halfW * 1.9, hTotal * 0.98, tr.halfW * 1.9);
+    const g = new THREE.BoxGeometry(tr.halfW * 1.74, hTotal * 0.94, tr.halfW * 1.74);
     const m = new THREE.Mesh(g, coreMat);
     m.visible = false;
     root.add(m);
-    return { geo: g, mesh: m, tr, hTotal };
+    // Tapa clara en la azotea de Ventas para que no quede hueco oscuro al salir la λ
+    let capGeo = null;
+    let capMesh = null;
+    if (tr.id === 'ventas') {
+      capGeo = new THREE.PlaneGeometry(tr.halfW * 1.92, tr.halfW * 1.92);
+      capMesh = new THREE.Mesh(capGeo, roofCapMat);
+      capMesh.rotation.set(-Math.PI / 2, 0, 0);
+      capMesh.visible = false;
+      root.add(capMesh);
+    }
+    return { geo: g, mesh: m, capGeo, capMesh, tr, hTotal };
   });
 
-  // Arcos escarlata gruesos entre las tres estaciones bien separadas: Ventas -> Inventario -> Contabilidad -> Ventas
+  // Tres arcos escarlata con grosor uniforme en pantalla (cinta orientada a la cámara)
   const topDe = (id) => {
     const tr = FRIDAY_TORRES.find((x) => x.id === id);
     return [tr.cx, groundY + tr.floors * floorH + 0.08, tr.cz];
@@ -334,13 +387,13 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
   const pCont = topDe('contabilidad');
 
   const arcRibbons = [
-    crearCintaArco(THREE, muestrearArco(pVentas, pInv, 0.42, 24), 0.032),
-    crearCintaArco(THREE, muestrearArco(pInv, pCont, 0.42, 24), 0.032),
-    crearCintaArco(THREE, muestrearArco(pCont, pVentas, 0.34, 24), 0.028),
+    crearCintaArcoCamara(THREE, muestrearArco(pVentas, pInv, 0.42, 24), viewDir, 0.025),
+    crearCintaArcoCamara(THREE, muestrearArco(pInv, pCont, 0.42, 24), viewDir, 0.025),
+    crearCintaArcoCamara(THREE, muestrearArco(pCont, pVentas, 0.34, 24), viewDir, 0.025),
   ];
   arcRibbons.forEach((ar) => root.add(ar.mesh));
 
-  // Geometría CUADRADA 1:1 para que los hexágonos del ser y del mapa sean regulares
+  // Geometría CUADRADA 1:1 para hexágonos regulares en ser y mapa
   const cellBase = 0.15;
   const geo = new THREE.PlaneGeometry(cellBase, cellBase);
   const total = FRIDAY_TOTAL_GLIFOS;
@@ -350,17 +403,21 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
   const hexMixes = new Float32Array(total);
   const badges = new Float32Array(total);
 
-  // Generar 490 puntos de UN mapa continuo hexagonal cubriendo casi todo el suelo (~80 % de la tarjeta)
+  // Mapa continuo de 490 hexágonos con CONTORNO DE ROMBO ISOMÉTRICO COMPLETO (en coordenadas mundo x,z):
+  // 28 filas simétricas de longitud 11..24..11 en mundo (x, z) -> suma exacta 490, cero filas a medias
   const mapCoords = [];
-  const mapCols = 25;
-  const mapRows = 20;
-  for (let mr = 0; mr < mapRows; mr++) {
-    for (let mc = 0; mc < mapCols; mc++) {
-      if (mapCoords.length >= total) break;
-      const s = -1.95 + ((mc + (mr % 2) * 0.5) / mapCols) * 3.9;
-      const q = -1.6 + (mr / (mapRows - 1)) * 3.2;
-      const { x, z } = desdeSQ(s, q);
-      mapCoords.push({ s, q, x, z });
+  const halfLens = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
+  const rowLens = [...halfLens, ...[...halfLens].reverse()]; // 28 filas, suma exacta = 490
+  const maxSpan = 1.66;
+  for (let r = 0; r < rowLens.length; r++) {
+    const count = rowLens[r];
+    const vNorm = (r / (rowLens.length - 1)) * 2 - 1; // -1..+1 en eje z mundo
+    const zW = vNorm * maxSpan;
+    const rowSpan = maxSpan * (0.45 + 0.55 * (1 - Math.abs(vNorm)));
+    for (let c = 0; c < count; c++) {
+      const uNorm = count > 1 ? (c / (count - 1)) * 2 - 1 : 0;
+      const xW = uNorm * rowSpan;
+      mapCoords.push({ x: xW, z: zW, s: (xW - zW) * INV_SQRT2, q: (xW + zW) * INV_SQRT2 });
     }
   }
 
@@ -455,7 +512,7 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
     }
   }
 
-  // Emparejar cada celda con un hexágono del mapa continuo cercano (por orden espacial s,q)
+  // Emparejar cada celda con un hexágono del rombo continuo cercano
   const cellsSorted = [...cells].sort((a, b) => a.tq - b.tq || a.ts - b.ts);
   const mapSorted = [...mapCoords].sort((a, b) => a.q - b.q || a.s - b.s);
   for (let i = 0; i < total; i++) {
@@ -466,7 +523,6 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
   const lambdaCell = cells.find((c) => c.towerId === 'ventas' && c.floor === c.floors - 1 && c.face === 'roof');
   if (lambdaCell) lambdaCell.isLambda = true;
 
-  // Red hexagonal regular en la esfera (Fibonacci uniforme sobre 490 celdas)
   const sphereR = 1.38;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < total; i++) {
@@ -568,18 +624,28 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
       });
     }
 
-    // Núcleos opacos interiores: crecen con cada torre, ocultos en ser y en mapa
+    const footOp = (1 - st.hexMix) * 0.32;
+    footLine.visible = footOp > 0.02;
+    footMat.opacity = footOp;
+
+    // Núcleos opacos: solo alcanzan la altura cuyos glifos ya aterrizaron; desaparecen antes de despegar la piel
     towerCores.forEach((tc) => {
-      const pGrow = st.crecimientoPorAnillo[tc.tr.ring];
-      tc.mesh.visible = pGrow > 0.14;
+      const fCore = st.nucleoPorAnillo[tc.tr.ring];
+      tc.mesh.visible = fCore > 0.01;
       if (tc.mesh.visible) {
-        const sy = Math.max(0.01, pGrow);
+        const sy = Math.max(0.01, fCore);
         tc.mesh.scale.set(1, sy, 1);
-        tc.mesh.position.set(tc.tr.cx, groundY + (tc.hTotal * 0.5) * sy, tc.tr.cz);
+        tc.mesh.position.set(tc.tr.cx, groundY + (tc.hTotal * 0.47) * sy, tc.tr.cz);
+      }
+      if (tc.capMesh) {
+        tc.capMesh.visible = fCore > 0.92;
+        if (tc.capMesh.visible) {
+          tc.capMesh.position.set(tc.tr.cx, groundY + tc.hTotal - 0.012, tc.tr.cz);
+        }
       }
     });
 
-    // Arcos gruesos 3D (se recogen antes del regreso en 11.0–11.24 s)
+    // Arcos 3D con grosor uniforme orientados a cámara (se recogen en 11.0–11.24 s)
     arcRibbons.forEach((ar, aIdx) => {
       const pArc = resaltar ? 1 : st.arcos[aIdx];
       ar.mesh.visible = pArc > 0.02;
@@ -646,7 +712,6 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
         }
       }
 
-      // Hexágonos 1:1 regulares tanto en el ser como en el mapa continuo; ajuste exacto al crecer en torres
       const scaleSer = c.isLambda ? 1.65 : 1.18;
       const scaleMap = c.isLambda ? 1.55 : 1.24;
       const sxBase = scaleSer + (scaleMap - scaleSer) * pMap;
@@ -687,7 +752,6 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
 
       inkAttr.setXYZ(i, tmpInk.r, tmpInk.g, tmpInk.b);
       bgAttr.setXYZ(i, tmpBg.r, tmpBg.g, tmpBg.b);
-      // Hexágonos visibles tanto en el ser como en el mapa continuo (solo pasan a cuadro al crecer las torres)
       hexAttr.setX(i, 1 - pGrow);
     }
 
@@ -712,10 +776,16 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
     mesh.dispose();
     geo.dispose();
     mat.dispose();
-    towerCores.forEach((tc) => tc.geo.dispose());
+    towerCores.forEach((tc) => {
+      tc.geo.dispose();
+      if (tc.capGeo) tc.capGeo.dispose();
+    });
     coreMat.dispose();
+    roofCapMat.dispose();
     gridGeo.dispose();
     gridMat.dispose();
+    footGeo.dispose();
+    footMat.dispose();
     arcRibbons.forEach((ar) => {
       ar.geo.dispose();
       ar.mat.dispose();

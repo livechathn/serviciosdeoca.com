@@ -221,7 +221,7 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
     Float32BufferAttribute: class {},
     ShaderMaterial: class { dispose() {} },
     MeshBasicMaterial: class { dispose() {} },
-    Mesh: class { constructor() { this.position = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
+    Mesh: class { constructor() { this.position = { set() {} }; this.rotation = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
     PointsMaterial: class { dispose() {} },
     Points: class {},
     LineBasicMaterial: class { dispose() {} },
@@ -560,7 +560,7 @@ test('ARIA 9 s: pliegue sin glitch, frontón cerrado, alero asentado, cierre <2 
       Float32BufferAttribute: class {},
       ShaderMaterial: class { dispose() {} },
       MeshBasicMaterial: class { dispose() {} },
-      Mesh: class { constructor() { this.position = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
+      Mesh: class { constructor() { this.position = { set() {} }; this.rotation = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
       PointsMaterial: class { dispose() {} },
       Points: class {},
       LineBasicMaterial: class { dispose() {} },
@@ -660,6 +660,22 @@ test('FRIDAY 14 s: 9 torres al tresbolillo (>=60% silueta visible), mapa continu
   assert.equal(sRet.fase, 'regreso');
   assert.deepEqual(sRet.arcos, [0, 0, 0], 'arcos se recogen antes del regreso');
 
+  // Prueba de núcleos opacos: en todo el ciclo de 14 s, la altura del núcleo NUNCA supera los glifos ya aterrizados
+  for (let frame = 0; frame < 336; frame++) {
+    const st = evaluarEstadoFriday(frame / 24);
+    for (let ring = 0; ring < 3; ring++) {
+      const fCore = st.nucleoPorAnillo[ring];
+      const pGrow = st.crecimientoPorAnillo[ring];
+      assert.ok(fCore <= pGrow + 1e-6, `Núcleo anillo ${ring} supera glifos en t=${st.t.toFixed(2)}`);
+      if (fCore > 0) {
+        assert.ok(pGrow >= 0.88, `Núcleo anillo ${ring} visible antes de aterrizar glifos (pGrow=${pGrow.toFixed(3)})`);
+      }
+      if (st.enRegreso && pGrow <= 0.94) {
+        assert.equal(fCore, 0, `Núcleo anillo ${ring} sigue visible al despegar la piel en t=${st.t.toFixed(2)}`);
+      }
+    }
+  }
+
   // Prueba geométrica de silueta visible (>= 60 % en cada una de las 9 torres al tresbolillo)
   const floorH = 0.28;
   const groundY = -1.28;
@@ -713,7 +729,7 @@ test('FRIDAY 14 s: 9 torres al tresbolillo (>=60% silueta visible), mapa continu
       Float32BufferAttribute: class {},
       ShaderMaterial: class { dispose() {} },
       MeshBasicMaterial: class { dispose() {} },
-      Mesh: class { constructor() { this.position = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
+      Mesh: class { constructor() { this.position = { set() {} }; this.rotation = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
       PointsMaterial: class { dispose() {} },
       Points: class {},
       LineBasicMaterial: class { dispose() {} },
