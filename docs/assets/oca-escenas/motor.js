@@ -8,6 +8,7 @@
  *   y mesh.dispose().
  */
 
+import { construirEscenaAria } from './aria.js';
 import { construirEscenaAris, ARIS_DURACION, ARIS_TIEMPO_ESTATICO } from './aris.js';
 
 const GLYPHS = '01λ{}<>/+=:.*AB57';
@@ -94,8 +95,8 @@ export async function iniciarMotorEscenas(opts = {}) {
   canvas.className = 'oca-scene-canvas';
   canvas.setAttribute('aria-hidden', 'true');
 
-  // Prototipo 1C: solo ARIS montado en WebGL por ahora; ARIA y FRIDAY muestran su arquitectura estática.
   const instancias = {
+    aria: construirEscenaAria(THREE, atlas, compacto),
     aris: construirEscenaAris(THREE, atlas, compacto),
   };
 
@@ -174,8 +175,11 @@ export async function iniciarMotorEscenas(opts = {}) {
     let bestStage = null;
     let bestRatio = 0;
     for (const [st, r] of ratios.entries()) {
-      if (!instancias[st.dataset.ocaScene]) continue;
-      if (r > bestRatio) {
+      const key = st.dataset.ocaScene;
+      if (!instancias[key]) continue;
+      // Prioridad a ARIA en empate de visibilidad (DISEÑO.md)
+      const esEmpateAria = Math.abs(r - bestRatio) < 0.03 && key === 'aria';
+      if (r > bestRatio + 0.03 || esEmpateAria) {
         bestRatio = r;
         bestStage = st;
       }

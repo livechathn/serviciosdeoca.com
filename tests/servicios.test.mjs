@@ -317,7 +317,7 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
     assert.equal(snap.ready, true);
 
     emitL(listeners.win, 'pagehide', { persisted: false });
-    assert.equal(meshDisposes, 1, 'debe llamar mesh.dispose() en ARIS');
+    assert.equal(meshDisposes, 2, 'debe llamar mesh.dispose() en ARIA y ARIS');
     assert.equal(rendererDisposes, 1);
     assert.equal(ioDisconnected, true);
     assert.equal(roDisconnected, true);
@@ -517,4 +517,117 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
   assert.match(arisSrc, /eArch\.set\(rxArch,\s*c\.ry\s*\+\s*pitchTilt,\s*c\.rz\)/);
   assert.match(arisSrc, /camera\.top\s*=\s*halfHBase\s*\+\s*shiftY/);
   assert.match(arisSrc, /camera\.bottom\s*=\s*-halfHBase\s*\+\s*shiftY/);
+});
+
+test('ARIA 9 s: pliegue sin glitch, cierre <2 px y todas las esquinas <=0.97 en 9 s', async () => {
+  const { evaluarEstadoAria, construirEscenaAria, ARIA_DURACION, ARIA_TOTAL_GLIFOS } = await import('../docs/assets/oca-escenas/aria.js');
+  assert.equal(ARIA_DURACION, 9);
+  assert.equal(ARIA_TOTAL_GLIFOS, 160);
+
+  assert.equal(evaluarEstadoAria(0.5).fase, 'respira');
+  const sPliegue = evaluarEstadoAria(2.7);
+  assert.equal(sPliegue.fase, 'pliegue');
+  assert.ok(sPliegue.plieguePared > sPliegue.pliegueTechoB, 'última arista del tejado cierra al final sobre la λ');
+  assert.equal(evaluarEstadoAria(4.2).fase, 'recorrido');
+  const sQuieta = evaluarEstadoAria(6.0);
+  assert.equal(sQuieta.fase, 'quietud');
+  assert.equal(sQuieta.ventanaEncendida, 1);
+  assert.equal(evaluarEstadoAria(8.5).fase, 'regreso');
+
+  const posPorCuadro = (t) => {
+    const coords = new Array(ARIA_TOTAL_GLIFOS);
+    class DummyGeoA {
+      constructor() { this.attributes = { position: { needsUpdate: false } }; }
+      setAttribute(k, v) { this.attributes[k] = v; }
+      setFromPoints() { return this; }
+      getAttribute() { return { setX() {}, setXYZ() {}, needsUpdate: false }; }
+      dispose() {}
+    }
+    const mockT = {
+      Scene: class { add() {} },
+      Group: class {
+        constructor() { this.position = { set() {} }; this.rotation = { y: 0 }; this.scale = { setScalar() {} }; this.visible = true; }
+        add() {}
+      },
+      OrthographicCamera: class { constructor() { this.position = { set() {} }; } lookAt() {} updateProjectionMatrix() {} },
+      PlaneGeometry: DummyGeoA,
+      BufferGeometry: DummyGeoA,
+      InstancedBufferAttribute: class {},
+      Float32BufferAttribute: class {},
+      ShaderMaterial: class { dispose() {} },
+      PointsMaterial: class { dispose() {} },
+      Points: class {},
+      LineBasicMaterial: class { dispose() {} },
+      Line: class { constructor() { this.visible = true; this.rotation = { set() {} }; } },
+      Vector3: class {
+        constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+        set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+        normalize() { return this; }
+      },
+      Quaternion: class { setFromRotationMatrix() { return this; } setFromEuler() { return this; } copy() { return this; } slerp() { return this; } },
+      Matrix4: class { lookAt() { return this; } },
+      Euler: class { set() { return this; } },
+      Color: class { constructor() { this.r = 1; this.g = 1; this.b = 1; } copy() { return this; } lerp() { return this; } },
+      Object3D: class {
+        constructor() {
+          this.position = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+          this.rotation = { set() {}, setFromQuaternion() {}, x: 0, y: 0 };
+          this.quaternion = { copy() {} };
+          this.scale = { setScalar() {}, set() {} };
+          this.matrix = {};
+        }
+        updateMatrix() { this.matrix = [this.position.x, this.position.y, this.position.z]; }
+      },
+      NormalBlending: 1,
+      DoubleSide: 2,
+      InstancedMesh: class {
+        constructor() { this.instanceMatrix = { needsUpdate: false }; }
+        setMatrixAt(i, m) { coords[i] = m.slice(); }
+        dispose() {}
+      },
+    };
+    const inst = construirEscenaAria(mockT, {}, false);
+    inst.update(t);
+    inst.dispose();
+    return coords;
+  };
+
+  const dt = 1 / 30;
+  const pLast = posPorCuadro(ARIA_DURACION - dt);
+  const pZero = posPorCuadro(0);
+  const pExact = posPorCuadro(ARIA_DURACION);
+  const pxPerUnit = 240 / (2 * 2.32);
+  const distPx = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * pxPerUnit;
+  assert.ok(Math.max(...pZero.map((p, i) => distPx(p, pExact[i]))) < 1e-6);
+  const maxWrapPx = Math.max(...pZero.map((p, i) => distPx(p, pLast[i])));
+  assert.ok(maxWrapPx < 2.0, `ARIA cierre 9->0 > 2 px: ${maxWrapPx.toFixed(3)} px`);
+
+  // Encuadre NDC <= 0.97 en los 9 s (216 cuadros a 24 fps, 300×240)
+  const camPos = [10, 8.165, 10];
+  const camTarget = [0, -0.1, 0];
+  const fwd = [camTarget[0] - camPos[0], camTarget[1] - camPos[1], camTarget[2] - camPos[2]];
+  const fLen = Math.hypot(...fwd);
+  const fN = fwd.map((v) => v / fLen);
+  const rRaw = [fN[1] * 0 - fN[2] * 1, 0, fN[0] * 1 - fN[1] * 0];
+  const rLen = Math.hypot(...rRaw);
+  const rN = rRaw.map((v) => v / rLen);
+  const uN = [rN[1] * fN[2] - rN[2] * fN[1], rN[2] * fN[0] - rN[0] * fN[2], rN[0] * fN[1] - rN[1] * fN[0]];
+  const halfH = 2.32;
+  const halfW = halfH * (300 / 240);
+  let maxY = 0;
+  let maxX = 0;
+  for (let frame = 0; frame < 216; frame++) {
+    const pts = posPorCuadro(frame / 24);
+    for (const p of pts) {
+      const dx = p[0] - camTarget[0];
+      const dy = p[1] - camTarget[1];
+      const dz = p[2] - camTarget[2];
+      const xNdc = (Math.abs(dx * rN[0] + dy * rN[1] + dz * rN[2]) + 0.11) / halfW;
+      const yNdc = (Math.abs(dx * uN[0] + dy * uN[1] + dz * uN[2]) + 0.11) / halfH;
+      if (yNdc > maxY) maxY = yNdc;
+      if (xNdc > maxX) maxX = xNdc;
+    }
+  }
+  assert.ok(maxY <= 0.97, `ARIA esquina > 0.97 en Y NDC: ${maxY.toFixed(4)}`);
+  assert.ok(maxX <= 0.97, `ARIA esquina > 0.97 en X NDC: ${maxX.toFixed(4)}`);
 });
