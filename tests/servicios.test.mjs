@@ -638,11 +638,11 @@ test('ARIA 9 s: pliegue sin glitch, frontón cerrado, alero asentado, cierre <2 
   assert.ok(maxX <= 0.97, `ARIA esquina > 0.97 en X NDC: ${maxX.toFixed(4)}`);
 });
 
-test('FRIDAY 14 s: 7 torres en ola desde el centro, arcos entre azoteas, cierre <2 px y esquinas <=0.97', async () => {
+test('FRIDAY 14 s: 9 torres al tresbolillo (>=60% silueta visible), mapa continuo, cierre <2 px y esquinas <=0.97', async () => {
   const { evaluarEstadoFriday, construirEscenaFriday, FRIDAY_DURACION, FRIDAY_TOTAL_GLIFOS, FRIDAY_TORRES } = await import('../docs/assets/oca-escenas/friday.js');
   assert.equal(FRIDAY_DURACION, 14);
-  assert.equal(FRIDAY_TORRES.length, 7);
-  assert.equal(FRIDAY_TOTAL_GLIFOS, 420);
+  assert.equal(FRIDAY_TORRES.length, 9);
+  assert.equal(FRIDAY_TOTAL_GLIFOS, 490);
 
   assert.equal(evaluarEstadoFriday(1.0).fase, 'respira');
   assert.equal(evaluarEstadoFriday(3.0).fase, 'mapa');
@@ -660,12 +660,40 @@ test('FRIDAY 14 s: 7 torres en ola desde el centro, arcos entre azoteas, cierre 
   assert.equal(sRet.fase, 'regreso');
   assert.deepEqual(sRet.arcos, [0, 0, 0], 'arcos se recogen antes del regreso');
 
+  // Prueba geométrica de silueta visible (>= 60 % en cada una de las 9 torres al tresbolillo)
+  const floorH = 0.28;
+  const groundY = -1.28;
+  const rectDeTorre = (tr) => {
+    const wScreen = tr.halfW * Math.SQRT2;
+    const yBase = groundY - tr.q * 0.52;
+    const yTop = groundY + tr.floors * floorH - tr.q * 0.52;
+    return { id: tr.id, q: tr.q, x0: tr.s - wScreen, x1: tr.s + wScreen, y0: yBase, y1: yTop };
+  };
+  const rects = FRIDAY_TORRES.map(rectDeTorre);
+  for (const r of rects) {
+    const frente = rects.filter((o) => o.q > r.q + 0.05);
+    const cols = 20;
+    const rows = 20;
+    let visibles = 0;
+    for (let ix = 0; ix < cols; ix++) {
+      const px = r.x0 + ((ix + 0.5) / cols) * (r.x1 - r.x0);
+      for (let iy = 0; iy < rows; iy++) {
+        const py = r.y0 + ((iy + 0.5) / rows) * (r.y1 - r.y0);
+        const tapado = frente.some((o) => px >= o.x0 && px <= o.x1 && py >= o.y0 && py <= o.y1);
+        if (!tapado) visibles++;
+      }
+    }
+    const ratio = visibles / (cols * rows);
+    assert.ok(ratio >= 0.6, `Torre ${r.id} solo tiene ${(ratio * 100).toFixed(1)} % visible (mínimo 60 %)`);
+  }
+
   const posPorCuadro = (t) => {
     const coords = new Array(FRIDAY_TOTAL_GLIFOS);
     class DummyGeoF {
       constructor() { this.attributes = { position: { needsUpdate: false } }; }
       setAttribute(k, v) { this.attributes[k] = v; }
       setFromPoints() { return this; }
+      setIndex() {}
       setDrawRange() {}
       getAttribute() { return { setX() {}, setXYZ() {}, needsUpdate: false }; }
       dispose() {}
@@ -678,11 +706,14 @@ test('FRIDAY 14 s: 7 torres en ola desde el centro, arcos entre azoteas, cierre 
       },
       OrthographicCamera: class { constructor() { this.position = { set() {} }; } lookAt() {} updateProjectionMatrix() {} },
       PlaneGeometry: DummyGeoF,
+      BoxGeometry: DummyGeoF,
       BufferGeometry: DummyGeoF,
       BufferAttribute: class {},
       InstancedBufferAttribute: class {},
       Float32BufferAttribute: class {},
       ShaderMaterial: class { dispose() {} },
+      MeshBasicMaterial: class { dispose() {} },
+      Mesh: class { constructor() { this.position = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
       PointsMaterial: class { dispose() {} },
       Points: class {},
       LineBasicMaterial: class { dispose() {} },
@@ -732,7 +763,7 @@ test('FRIDAY 14 s: 7 torres en ola desde el centro, arcos entre azoteas, cierre 
 
   // Encuadre NDC <= 0.97 en los 14 s (336 cuadros a 24 fps, 300×240)
   const camPos = [10, 8.165, 10];
-  const camTarget = [0, -0.15, 0];
+  const camTarget = [0, -0.14, 0];
   const fwd = [camTarget[0] - camPos[0], camTarget[1] - camPos[1], camTarget[2] - camPos[2]];
   const fLen = Math.hypot(...fwd);
   const fN = fwd.map((v) => v / fLen);
@@ -741,7 +772,7 @@ test('FRIDAY 14 s: 7 torres en ola desde el centro, arcos entre azoteas, cierre 
   const rN = rRaw.map((v) => v / rLen);
   const uN = [rN[1] * fN[2] - rN[2] * fN[1], rN[2] * fN[0] - rN[0] * fN[2], rN[0] * fN[1] - rN[1] * fN[0]];
   const halfH = 2.32;
-  const shiftY = 0.08;
+  const shiftY = -0.06;
   const halfW = halfH * (300 / 240);
   let minY = Infinity;
   let maxY = -Infinity;
@@ -752,9 +783,9 @@ test('FRIDAY 14 s: 7 torres en ola desde el centro, arcos entre azoteas, cierre 
       const dx = p[0] - camTarget[0];
       const dy = p[1] - camTarget[1];
       const dz = p[2] - camTarget[2];
-      const xNdc = (Math.abs(dx * rN[0] + dy * rN[1] + dz * rN[2]) + 0.1) / halfW;
-      const yTop = (dx * uN[0] + dy * uN[1] + dz * uN[2] + 0.1 - shiftY) / halfH;
-      const yBot = (dx * uN[0] + dy * uN[1] + dz * uN[2] - 0.1 - shiftY) / halfH;
+      const xNdc = (Math.abs(dx * rN[0] + dy * rN[1] + dz * rN[2]) + 0.09) / halfW;
+      const yTop = (dx * uN[0] + dy * uN[1] + dz * uN[2] + 0.09 - shiftY) / halfH;
+      const yBot = (dx * uN[0] + dy * uN[1] + dz * uN[2] - 0.09 - shiftY) / halfH;
       if (yBot < minY) minY = yBot;
       if (yTop > maxY) maxY = yTop;
       if (xNdc > maxX) maxX = xNdc;

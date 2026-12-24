@@ -1,11 +1,12 @@
 /**
  * Escena FRIDAY · Parte 1C («La piel se vuelve arquitectura» — Ciudad, 14 s).
- * Conservación total de la materia (420 celdas-glifo en un único InstancedMesh):
- *   0.0–2.0 s  : El ser de piel hexagonal respira (la λ escarlata vive en su piel frontal).
- *   2.0–4.0 s  : La piel se abre y cae como mapa plano de hexágonos sobre el suelo (~80 % del ancho).
- *   4.0–7.0 s  : Siete torres de alturas distintas crecen en ola desde el centro hacia los bordes.
+ * Conservación total de la materia (490 celdas-glifo en un único InstancedMesh):
+ *   0.0–2.0 s  : El ser de piel hexagonal regular 1:1 respira (la λ escarlata vive en su piel frontal).
+ *   2.0–4.0 s  : La piel se abre y cae como UN mapa continuo de hexágonos que cubre todo el suelo.
+ *   4.0–7.0 s  : Nueve torres al tresbolillo (altas atrás, bajas adelante; núcleo opaco interior)
+ *                crecen en ola desde el centro hacia los bordes.
  *   7.0–9.0 s  : Al alcanzar su altura la última torre, la λ cruza el vacío entre azoteas y
- *                despierta la red (Ventas -> Inventario -> Contabilidad + confirmación de vuelta).
+ *                despierta la red con arcos gruesos Ventas -> Inventario -> Contabilidad -> Ventas.
  *   9.0–11.0 s : Ciudad quieta con arcos y grupos encendidos.
  *  11.0–14.0 s : Los arcos se recogen y las torres regresan al ser respirando (cierre C∞ 14 -> 0, <2 px).
  */
@@ -17,19 +18,33 @@ const OMEGA_CICLO = (Math.PI * 2) / FRIDAY_DURACION;
 const GLYPHS = '01λ{}<>/+=:.*AB57';
 const GLYPH_LAMBDA = 2; // 'λ'
 
-// 7 torres de alturas distintas (6, 4, 4, 5, 5, 3, 3 pisos -> total 30 pisos × 14 celdas/piso = 420)
-// Cada piso: 5 frente (+Z) + 5 derecha (+X) + 4 azotea/losa (+Y) = 14 celdas
-export const FRIDAY_TORRES = [
-  { id: 'inventario', cx: 0.0, cz: 0.0, floors: 6, halfW: 0.34, ring: 0, grupo: 1 },
-  { id: 'ventas', cx: -1.12, cz: 0.72, floors: 4, halfW: 0.3, ring: 1, grupo: 0 },
-  { id: 'contabilidad', cx: 1.12, cz: 0.68, floors: 4, halfW: 0.3, ring: 1, grupo: 2 },
-  { id: 'norte_o', cx: -0.92, cz: -0.78, floors: 5, halfW: 0.29, ring: 1, grupo: 1 },
-  { id: 'norte_e', cx: 0.94, cz: -0.76, floors: 5, halfW: 0.29, ring: 1, grupo: 2 },
-  { id: 'oeste', cx: -1.62, cz: -0.04, floors: 3, halfW: 0.26, ring: 2, grupo: 0 },
-  { id: 'este', cx: 1.62, cz: -0.04, floors: 3, halfW: 0.26, ring: 2, grupo: 2 },
-];
+const INV_SQRT2 = Math.SQRT1_2;
 
-export const FRIDAY_TOTAL_GLIFOS = FRIDAY_TORRES.reduce((acc, tr) => acc + tr.floors * 14, 0); // 420
+function desdeSQ(s, q) {
+  return { x: (s + q) * INV_SQRT2, z: (q - s) * INV_SQRT2 };
+}
+
+// 9 torres al tresbolillo en (s, q, pisos): altas atrás (q<0), medias en medio (q=0), bajas adelante (q>0)
+// Total pisos = 5+7+5 + 4+3+3+4 + 2+2 = 35 pisos × 14 celdas/piso = 490 celdas-glifo
+export const FRIDAY_TORRES = [
+  // Fila trasera (altas)
+  { id: 'atras_o', s: -1.1, q: -1.42, floors: 5, halfW: 0.27, ring: 1, grupo: 1 },
+  { id: 'inventario', s: 0.0, q: -1.42, floors: 7, halfW: 0.3, ring: 0, grupo: 1 },
+  { id: 'atras_e', s: 1.1, q: -1.42, floors: 5, halfW: 0.27, ring: 1, grupo: 2 },
+  // Fila media
+  { id: 'medio_oo', s: -1.65, q: 0.0, floors: 4, halfW: 0.25, ring: 2, grupo: 0 },
+  { id: 'medio_o', s: -0.55, q: 0.0, floors: 3, halfW: 0.25, ring: 1, grupo: 1 },
+  { id: 'medio_e', s: 0.55, q: 0.0, floors: 3, halfW: 0.25, ring: 1, grupo: 2 },
+  { id: 'medio_ee', s: 1.65, q: 0.0, floors: 4, halfW: 0.25, ring: 2, grupo: 2 },
+  // Fila frontal (bajas, estaciones Ventas y Contabilidad bien separadas y despejadas)
+  { id: 'ventas', s: -1.1, q: 1.36, floors: 2, halfW: 0.27, ring: 2, grupo: 0 },
+  { id: 'contabilidad', s: 1.1, q: 1.36, floors: 2, halfW: 0.27, ring: 2, grupo: 2 },
+].map((tr) => {
+  const { x, z } = desdeSQ(tr.s, tr.q);
+  return { ...tr, cx: x, cz: z };
+});
+
+export const FRIDAY_TOTAL_GLIFOS = FRIDAY_TORRES.reduce((acc, tr) => acc + tr.floors * 14, 0); // 490
 
 function clamp01(x) {
   return x < 0 ? 0 : x > 1 ? 1 : x;
@@ -58,37 +73,34 @@ export function evaluarEstadoFriday(tRaw) {
   const enRegreso = t >= 11.0;
   const regreso = smooth(11.0, 14.0, t);
 
-  // Despliegue de piel a mapa plano en el suelo (2.0–4.0 s)
+  // Despliegue de piel a UN mapa continuo de hexágonos (2.0–4.0 s)
   const mapaProg = enRegreso
     ? 1 - easeInOutCubic(clamp01((t - 11.6) / 2.35))
-    : easeInOutCubic(clamp01((t - 2.0) / 1.9));
+    : easeInOutCubic(clamp01((t - 2.0) / 1.85));
 
-  // Ola de crecimiento de torres desde el centro (ring 0 -> ring 1 -> ring 2) en 4.0–7.0 s
+  // Ola de crecimiento desde el centro hacia los bordes (4.0–7.0 s)
   const crecimientoPorAnillo = [0, 1, 2].map((ring) => {
     if (enRegreso) {
-      // Al regresar se repliegan primero las exteriores (ring 2 -> ring 0)
       const iniR = 11.05 + (2 - ring) * 0.22;
       return 1 - easeInOutCubic(clamp01((t - iniR) / 1.15));
     }
-    const ini = 4.0 + ring * 0.55;
+    const ini = 4.0 + ring * 0.52;
     const dur = 1.65;
     return easeOutCubic(clamp01((t - ini) / dur));
   });
 
-  // Conexiones entre azoteas (7.0–9.0 s), sostenidas en 9.0–11.0 s, recogidas en 11.0–11.24 s
+  // Conexiones entre azoteas (7.0–9.0 s), sostenidas 9.0–11.0 s, recogidas 11.0–11.24 s
   const apagar = 1 - smooth(11.0, 11.24, t);
   const arco1 = smooth(6.95, 7.65, t) * apagar; // Ventas -> Inventario (salto clave sobre el vacío)
   const arco2 = smooth(7.55, 8.25, t) * apagar; // Inventario -> Contabilidad
   const arco3 = smooth(8.2, 8.95, t) * apagar;  // Confirmación Contabilidad -> Ventas
 
-  // Encendido por grupos: 0 = Ventas, 1 = Inventario + NW, 2 = Contabilidad + NE + E
   const grupos = [
     smooth(6.85, 7.1, t) * apagar,
     smooth(7.45, 7.75, t) * apagar,
     smooth(8.05, 8.35, t) * apagar,
   ];
 
-  // Progreso de la λ cruzando el vacío entre azoteas (7.0–9.0 s)
   const viajeProg = t < 6.95 ? 0 : t <= 9.0 ? (t - 6.95) / 2.05 : t <= 11.0 ? 1 : 0;
 
   const hexMix = 1 - Math.max(mapaProg, crecimientoPorAnillo[0]);
@@ -206,28 +218,66 @@ function muestrearArco(a, b, altura, pasos) {
   return pts;
 }
 
+/**
+ * Construye una cinta 3D gruesa (triángulos) para un arco escarlata visible en WebGL.
+ */
+function crearCintaArco(THREE, pts, ancho = 0.034) {
+  const segs = pts.length - 1;
+  const verts = new Float32Array(pts.length * 2 * 3);
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    // Desplazamiento perpendicular vertical+lateral para verse gruesa desde cámara isométrica
+    verts[i * 6] = p[0];
+    verts[i * 6 + 1] = p[1] + ancho;
+    verts[i * 6 + 2] = p[2];
+    verts[i * 6 + 3] = p[0];
+    verts[i * 6 + 4] = p[1] - ancho;
+    verts[i * 6 + 5] = p[2];
+  }
+  const indices = [];
+  for (let i = 0; i < segs; i++) {
+    const a = i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+    indices.push(a, b, c, b, d, c);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  if (typeof geo.setIndex === 'function') geo.setIndex(indices);
+  if (typeof geo.setDrawRange === 'function') geo.setDrawRange(0, 0);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xd1092b,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.95,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.visible = false;
+  return { geo, mat, mesh, totalIndices: indices.length, pts };
+}
+
 export function construirEscenaFriday(THREE, atlas, compacto) {
   const scene = new THREE.Scene();
 
-  // Misma cámara isométrica fija (sin zoom entre escenas)
   const halfHBase = 2.32;
-  const shiftY = 0.08;
+  const shiftY = -0.06;
   const camera = new THREE.OrthographicCamera(-halfHBase, halfHBase, halfHBase + shiftY, -halfHBase + shiftY, 0.1, 40);
   camera.position.set(10, 8.165, 10);
-  camera.lookAt(0, -0.15, 0);
+  camera.lookAt(0, -0.14, 0);
 
   const root = new THREE.Group();
   scene.add(root);
 
-  const groundY = -1.26;
-  const floorH = 0.34;
+  const groundY = -1.28;
+  const floorH = 0.28;
 
   // Rejilla isométrica amplia (~80 % de la tarjeta)
   const gridPts = [];
   for (let gx = -5; gx <= 5; gx++) {
     for (let gz = -5; gz <= 5; gz++) {
       if (Math.abs(gx) + Math.abs(gz) <= 7) {
-        gridPts.push(gx * 0.38, groundY, gz * 0.38);
+        gridPts.push(gx * 0.36, groundY, gz * 0.36);
       }
     }
   }
@@ -259,11 +309,22 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
     hexShellGeos.push(g);
     hexShellMats.push(m);
   }
-  const sphereCenterY = 0.16;
+  const sphereCenterY = 0.12;
   hexShellGroup.position.set(0, sphereCenterY, 0);
   root.add(hexShellGroup);
 
-  // Arcos escarlata entre azoteas: Ventas -> Inventario -> Contabilidad -> Ventas
+  // Núcleos opacos interiores de las 9 torres (evitan ver torres de atrás por rendijas; ocultos en ser y mapa)
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0x351745, depthWrite: true });
+  const towerCores = FRIDAY_TORRES.map((tr) => {
+    const hTotal = tr.floors * floorH;
+    const g = new THREE.BoxGeometry(tr.halfW * 1.9, hTotal * 0.98, tr.halfW * 1.9);
+    const m = new THREE.Mesh(g, coreMat);
+    m.visible = false;
+    root.add(m);
+    return { geo: g, mesh: m, tr, hTotal };
+  });
+
+  // Arcos escarlata gruesos entre las tres estaciones bien separadas: Ventas -> Inventario -> Contabilidad -> Ventas
   const topDe = (id) => {
     const tr = FRIDAY_TORRES.find((x) => x.id === id);
     return [tr.cx, groundY + tr.floors * floorH + 0.08, tr.cz];
@@ -272,47 +333,44 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
   const pInv = topDe('inventario');
   const pCont = topDe('contabilidad');
 
-  const arcDefs = [
-    { pts: muestrearArco(pVentas, pInv, 0.52, 24) },
-    { pts: muestrearArco(pInv, pCont, 0.52, 24) },
-    { pts: muestrearArco(pCont, pVentas, 0.42, 24) },
+  const arcRibbons = [
+    crearCintaArco(THREE, muestrearArco(pVentas, pInv, 0.42, 24), 0.032),
+    crearCintaArco(THREE, muestrearArco(pInv, pCont, 0.42, 24), 0.032),
+    crearCintaArco(THREE, muestrearArco(pCont, pVentas, 0.34, 24), 0.028),
   ];
+  arcRibbons.forEach((ar) => root.add(ar.mesh));
 
-  const arcMeshes = arcDefs.map((def) => {
-    const arr = new Float32Array(def.pts.length * 3);
-    def.pts.forEach((p, k) => {
-      arr[k * 3] = p[0];
-      arr[k * 3 + 1] = p[1];
-      arr[k * 3 + 2] = p[2];
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    if (typeof g.setDrawRange === 'function') g.setDrawRange(0, 0);
-    const m = new THREE.LineBasicMaterial({ color: 0xd1092b, transparent: true, opacity: 0.92 });
-    const line = new THREE.Line(g, m);
-    line.visible = false;
-    root.add(line);
-    return { geo: g, mat: m, line, count: def.pts.length, pts: def.pts };
-  });
-
-  // Geometría única de las 420 celdas-glifo
+  // Geometría CUADRADA 1:1 para que los hexágonos del ser y del mapa sean regulares
+  const cellBase = 0.15;
+  const geo = new THREE.PlaneGeometry(cellBase, cellBase);
   const total = FRIDAY_TOTAL_GLIFOS;
-  const geo = new THREE.PlaneGeometry(0.145, 0.28);
   const glyphs = new Float32Array(total);
   const inks = new Float32Array(total * 3);
   const bgs = new Float32Array(total * 3);
   const hexMixes = new Float32Array(total);
   const badges = new Float32Array(total);
 
+  // Generar 490 puntos de UN mapa continuo hexagonal cubriendo casi todo el suelo (~80 % de la tarjeta)
+  const mapCoords = [];
+  const mapCols = 25;
+  const mapRows = 20;
+  for (let mr = 0; mr < mapRows; mr++) {
+    for (let mc = 0; mc < mapCols; mc++) {
+      if (mapCoords.length >= total) break;
+      const s = -1.95 + ((mc + (mr % 2) * 0.5) / mapCols) * 3.9;
+      const q = -1.6 + (mr / (mapRows - 1)) * 3.2;
+      const { x, z } = desdeSQ(s, q);
+      mapCoords.push({ s, q, x, z });
+    }
+  }
+
   const cells = [];
   let idx = 0;
-
   for (let tIdx = 0; tIdx < FRIDAY_TORRES.length; tIdx++) {
     const tr = FRIDAY_TORRES[tIdx];
     const stepC = (tr.halfW * 2) / 5;
     for (let fl = 0; fl < tr.floors; fl++) {
       const fy = groundY + (fl + 0.5) * floorH;
-      // 1) Fachada frontal izquierda (+Z, 5 celdas)
       for (let c = 0; c < 5; c++) {
         const lx = tr.cx - tr.halfW + (c + 0.5) * stepC;
         const lz = tr.cz + tr.halfW;
@@ -328,16 +386,17 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
           bx: lx,
           by: fy,
           bz: lz,
-          mx: lx,
-          mz: lz,
+          ts: tr.s,
+          tq: tr.q,
           rx: 0,
           ry: 0,
           rz: 0,
+          sxArq: (stepC / cellBase) * 1.05,
+          syArq: (floorH / cellBase) * 0.94,
           isLambda: false,
         });
         idx++;
       }
-      // 2) Fachada frontal derecha (+X, 5 celdas)
       for (let c = 0; c < 5; c++) {
         const lx = tr.cx + tr.halfW;
         const lz = tr.cz + tr.halfW - (c + 0.5) * stepC;
@@ -353,16 +412,17 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
           bx: lx,
           by: fy,
           bz: lz,
-          mx: lx,
-          mz: lz,
+          ts: tr.s,
+          tq: tr.q,
           rx: 0,
           ry: Math.PI / 2,
           rz: 0,
+          sxArq: (stepC / cellBase) * 1.05,
+          syArq: (floorH / cellBase) * 0.94,
           isLambda: false,
         });
         idx++;
       }
-      // 3) Azotea / losa (+Y, 2×2 = 4 celdas)
       for (let rz = 0; rz < 2; rz++) {
         for (let rx = 0; rx < 2; rx++) {
           const lx = tr.cx + (rx === 0 ? -tr.halfW * 0.48 : tr.halfW * 0.48);
@@ -380,11 +440,13 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
             bx: lx,
             by: ly,
             bz: lz,
-            mx: lx,
-            mz: lz,
+            ts: tr.s,
+            tq: tr.q,
             rx: -Math.PI / 2,
             ry: 0,
             rz: 0,
+            sxArq: (tr.halfW / cellBase) * 1.04,
+            syArq: (tr.halfW / cellBase) * 1.04,
             isLambda: false,
           });
           idx++;
@@ -393,18 +455,25 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
     }
   }
 
-  // LA λ escarlata única: celda de la azotea de Ventas (salta el vacío hacia Inventario y Contabilidad)
+  // Emparejar cada celda con un hexágono del mapa continuo cercano (por orden espacial s,q)
+  const cellsSorted = [...cells].sort((a, b) => a.tq - b.tq || a.ts - b.ts);
+  const mapSorted = [...mapCoords].sort((a, b) => a.q - b.q || a.s - b.s);
+  for (let i = 0; i < total; i++) {
+    cellsSorted[i].mx = mapSorted[i].x;
+    cellsSorted[i].mz = mapSorted[i].z;
+  }
+
   const lambdaCell = cells.find((c) => c.towerId === 'ventas' && c.floor === c.floors - 1 && c.face === 'roof');
   if (lambdaCell) lambdaCell.isLambda = true;
 
-  // Red hexagonal en la esfera (21 filas × 20 columnas = 420 exactos)
-  const sphereR = 1.4;
+  // Red hexagonal regular en la esfera (Fibonacci uniforme sobre 490 celdas)
+  const sphereR = 1.38;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < total; i++) {
     const cell = cells[i];
-    const row = Math.floor(i / 20);
-    const col = i % 20;
-    const phi = 0.2 + ((row + 0.5) / 21) * (Math.PI - 0.4);
-    const theta = ((col + (row % 2) * 0.5) / 20) * Math.PI * 2;
+    const yNorm = 1 - ((i + 0.5) / total) * 2;
+    const phi = Math.acos(Math.max(-0.96, Math.min(0.96, yNorm)));
+    const theta = (i * goldenAngle) % (Math.PI * 2);
 
     if (cell.isLambda) {
       cell.sPhi = Math.PI * 0.45;
@@ -474,7 +543,7 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
     const seg = u * 3;
     const aIdx = Math.min(2, Math.floor(seg));
     const localU = seg - aIdx;
-    const pts = arcMeshes[aIdx].pts;
+    const pts = arcRibbons[aIdx].pts;
     const pIdx = Math.min(pts.length - 1, Math.floor(localU * (pts.length - 1)));
     return pts[pIdx];
   }
@@ -499,14 +568,26 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
       });
     }
 
-    // Arcos entre azoteas (se recogen limpios en 11.0–11.24 s)
-    arcMeshes.forEach((am, aIdx) => {
-      const pArc = resaltar ? 1 : st.arcos[aIdx];
-      am.line.visible = pArc > 0.02;
-      if (am.line.visible && typeof am.geo.setDrawRange === 'function') {
-        am.geo.setDrawRange(0, Math.max(2, Math.round(pArc * am.count)));
+    // Núcleos opacos interiores: crecen con cada torre, ocultos en ser y en mapa
+    towerCores.forEach((tc) => {
+      const pGrow = st.crecimientoPorAnillo[tc.tr.ring];
+      tc.mesh.visible = pGrow > 0.14;
+      if (tc.mesh.visible) {
+        const sy = Math.max(0.01, pGrow);
+        tc.mesh.scale.set(1, sy, 1);
+        tc.mesh.position.set(tc.tr.cx, groundY + (tc.hTotal * 0.5) * sy, tc.tr.cz);
       }
-      am.mat.opacity = Math.min(1, pArc * 1.4) * 0.92;
+    });
+
+    // Arcos gruesos 3D (se recogen antes del regreso en 11.0–11.24 s)
+    arcRibbons.forEach((ar, aIdx) => {
+      const pArc = resaltar ? 1 : st.arcos[aIdx];
+      ar.mesh.visible = pArc > 0.02;
+      if (ar.mesh.visible && typeof ar.geo.setDrawRange === 'function') {
+        const idxCount = Math.floor((pArc * ar.totalIndices) / 6) * 6;
+        ar.geo.setDrawRange(0, Math.max(6, idxCount));
+      }
+      ar.mat.opacity = Math.min(1, pArc * 1.4) * 0.94;
     });
 
     const gVals = resaltar ? [1, 1, 1] : st.grupos;
@@ -516,7 +597,6 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
       const pMap = st.mapaProg;
       const pGrow = st.crecimientoPorAnillo[c.ring];
 
-      // 1) SER: piel hexagonal respirando (periódica en 14 s)
       const th = c.sTheta + (c.isLambda ? Math.sin(faseCiclo * 2) * 0.07 : sphereSpin);
       const wave = 0.028 * Math.sin(c.sPhi * 5 + th * 2 - faseCiclo * 4);
       const rS = sphereR * breath * (1 + wave) + (c.isLambda ? 0.11 : 0);
@@ -529,7 +609,6 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
       mRot.lookAt(vLook, vPos.set(sx, sy, sz), vUp);
       qSphere.setFromRotationMatrix(mRot);
 
-      // 2) MAPA plano de hexágonos sobre el suelo -> 3) OLA DE TORRES
       const my = groundY + 0.02;
       const cx = c.mx + (c.bx - c.mx) * pGrow;
       const cy = my + (c.by - my) * pGrow;
@@ -539,11 +618,10 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
       let py = sy + (cy - sy) * pMap;
       let pz = sz + (cz - sz) * pMap;
 
-      // LA λ escarlata cruza el vacío entre azoteas en 7.0–9.0 s y vuelve a Ventas
       if (c.isLambda && !st.enRegreso && st.viajeProg > 0.001 && st.viajeProg < 0.999) {
         const [ax, ay, az] = puntoEnRed(st.viajeProg);
         px = ax;
-        py = ay + 0.08;
+        py = ay + 0.09;
         pz = az;
       } else if (c.isLambda && st.enRegreso) {
         const arcLam = Math.sin(st.regreso * Math.PI);
@@ -568,15 +646,14 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
         }
       }
 
-      const scaleSer = c.isLambda ? 1.7 : 1.28;
-      if (c.face === 'roof') {
-        const sxF = scaleSer + (2.05 - scaleSer) * pGrow;
-        const syF = scaleSer + (1.12 - scaleSer) * pGrow;
-        dummy.scale.set(sxF, syF, 1);
-      } else {
-        const scaleArq = c.isLambda ? 1.55 : 0.96;
-        dummy.scale.setScalar(scaleSer + (scaleArq - scaleSer) * pMap);
-      }
+      // Hexágonos 1:1 regulares tanto en el ser como en el mapa continuo; ajuste exacto al crecer en torres
+      const scaleSer = c.isLambda ? 1.65 : 1.18;
+      const scaleMap = c.isLambda ? 1.55 : 1.24;
+      const sxBase = scaleSer + (scaleMap - scaleSer) * pMap;
+      const syBase = sxBase;
+      const sxFinal = sxBase + ((c.isLambda ? 1.55 : c.sxArq) - sxBase) * pGrow;
+      const syFinal = syBase + ((c.isLambda ? 1.55 : c.syArq) - syBase) * pGrow;
+      dummy.scale.set(sxFinal, syFinal, 1);
 
       dummy.position.set(px, py, pz);
       dummy.quaternion.copy(qFinal);
@@ -610,6 +687,7 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
 
       inkAttr.setXYZ(i, tmpInk.r, tmpInk.g, tmpInk.b);
       bgAttr.setXYZ(i, tmpBg.r, tmpBg.g, tmpBg.b);
+      // Hexágonos visibles tanto en el ser como en el mapa continuo (solo pasan a cuadro al crecer las torres)
       hexAttr.setX(i, 1 - pGrow);
     }
 
@@ -634,11 +712,13 @@ export function construirEscenaFriday(THREE, atlas, compacto) {
     mesh.dispose();
     geo.dispose();
     mat.dispose();
+    towerCores.forEach((tc) => tc.geo.dispose());
+    coreMat.dispose();
     gridGeo.dispose();
     gridMat.dispose();
-    arcMeshes.forEach((am) => {
-      am.geo.dispose();
-      am.mat.dispose();
+    arcRibbons.forEach((ar) => {
+      ar.geo.dispose();
+      ar.mat.dispose();
     });
     hexShellGeos.forEach((g) => g.dispose());
     hexShellMats.forEach((m) => m.dispose());
