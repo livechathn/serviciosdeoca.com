@@ -1,18 +1,20 @@
 /**
  * Motor compartido de escenas Three.js para los niveles de Servicios de Oca.
- * - Un solo WebGLRenderer compartido y máximo un lienzo activo a la vista.
+ * - Un solo WebGLRenderer fuera de pantalla y un canvas 2D ligero por tarjeta visible.
+ * - Cada tarjeta visible (razón > 0.25) avanza su propio reloj (ARIA 9 s, ARIS 12 s, FRIDAY 14 s),
+ *   dibuja en el renderer único y copia con clearRect + drawImage a su canvas 2D.
  * - Carga local de three-0.160.1.module.mjs (cero CDN).
- * - Prototipo activo actual: ARIS (ciclo 12 s de piel hexagonal -> 4 casas -> edificio -> ser).
- * - Conserva la recuperación de c9115ee: webglcontextlost/restored (también en pausa),
- *   bfcache pagehide/pageshow, pausa fuera de pantalla, oca-motion-change, prefers-reduced-motion
- *   y mesh.dispose().
+ * - Conserva la recuperación de c9115ee para las tres tarjetas: webglcontextlost/restored
+ *   (también en pausa), bfcache pagehide/pageshow, pausa fuera de pantalla, oca-motion-change,
+ *   prefers-reduced-motion, baja adaptativa de DPR (2 -> 1.5) y mesh.dispose().
  */
 
 import { construirEscenaAria } from './aria.js';
-import { construirEscenaAris, ARIS_DURACION, ARIS_TIEMPO_ESTATICO } from './aris.js';
+import { construirEscenaAris } from './aris.js';
 import { construirEscenaFriday } from './friday.js';
 
 const GLYPHS = '01λ{}<>/+=:.*AB57';
+const UMBRAL_VISIBLE = 0.25;
 
 function esMovil() {
   return window.matchMedia('(max-width: 760px)').matches;
@@ -92,9 +94,7 @@ export async function iniciarMotorEscenas(opts = {}) {
   const compacto = esMovil();
   let dprCap = 2;
   let slowFrames = 0;
-  const canvas = renderer.domElement;
-  canvas.className = 'oca-scene-canvas';
-  canvas.setAttribute('aria-hidden', 'true');
+  const glCanvas = renderer.domElement;
 
   const instancias = {
     aria: construirEscenaAria(THREE, atlas, compacto),
@@ -102,18 +102,46 @@ export async function iniciarMotorEscenas(opts = {}) {
     friday: construirEscenaFriday(THREE, atlas, compacto),
   };
 
-  const ratios = new Map();
-  let activeStage = null;
+  // Estado y canvas 2D independiente por tarjeta
+  const tarjetas = new Map();
+  for (const st of stages) {
+    const key = st.dataset.ocaScene;
+    const inst = instancias[key];
+    if (!inst) continue;
+
+    const c2d = document.createElement('canvas');
+    c2d.className = 'oca-scene-canvas';
+    c2d.setAttribute('aria-hidden', 'true');
+    const ctx2d = c2d.getContext('2d');
+    if (!ctx2d) continue;
+    st.appendChild(c2d);
+
+    tarjetas.set(key, {
+      key,
+      stage: st,
+      inst,
+      canvas: c2d,
+      ctx: ctx2d,
+      ratio: 0,
+      visible: false,
+      elapsed: 0,
+      tiempoFijo: null,
+      resaltarRecorrido: false,
+      width: 0,
+      height: 0,
+      dpr: 0,
+    });
+  }
+
   let raf = 0;
-  let elapsed = 0;
   let prev = null;
   let lastDraw = -Infinity;
   let contextLost = false;
   let suspendido = false;
   let destruido = false;
-  let cicloUnicoActivo = false;
-  let tiempoFijo = null;
-  let resaltarRecorrido = false;
+  let lastGlW = 0;
+  let lastGlH = 0;
+  let lastGlDpr = 0;
 
   function cancelarRaf() {
     if (raf) {
@@ -124,88 +152,98 @@ export async function iniciarMotorEscenas(opts = {}) {
   }
 
   function limpiarMarcasReady() {
-    stages.forEach((st) => st.removeAttribute('data-scene-ready'));
-  }
-
-  function tiempoActualPara(inst) {
-    if (tiempoFijo !== null) return tiempoFijo;
-    if (esReducido() || estaPausado()) return inst.tiempoEstatico ?? ARIS_TIEMPO_ESTATICO;
-    return elapsed;
-  }
-
-  function renderOne(tOverride = null) {
-    if (!activeStage || contextLost || destruido) return;
-    const key = activeStage.dataset.ocaScene;
-    const inst = instancias[key];
-    if (!inst) return;
-    const tUse = tOverride !== null ? tOverride : tiempoActualPara(inst);
-    const estatico = esReducido() || estaPausado();
-    inst.update(tUse, { resaltarRecorrido: estatico && resaltarRecorrido });
-    renderer.render(inst.scene, inst.camera);
-    if (activeStage.dataset.sceneReady !== 'true') {
-      activeStage.dataset.sceneReady = 'true';
+    for (const card of tarjetas.values()) {
+      card.stage.removeAttribute('data-scene-ready');
     }
   }
 
-  function resizeActive() {
-    if (!activeStage || contextLost || destruido) return;
-    const rect = activeStage.getBoundingClientRect();
+  function hayAlgunaVisible() {
+    for (const card of tarjetas.values()) {
+      if (card.visible) return true;
+    }
+    return false;
+  }
+
+  function hayAlgunaAnimando() {
+    if (esReducido() || estaPausado()) return false;
+    for (const card of tarjetas.values()) {
+      if (card.visible && card.tiempoFijo === null) return true;
+    }
+    return false;
+  }
+
+  function asegurarTamanoCard(card) {
+    const rect = card.stage.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(w, h, false);
-    const inst = instancias[activeStage.dataset.ocaScene];
-    if (inst) inst.resize(w, h);
-    renderOne();
+    const pw = Math.max(1, Math.floor(w * dpr));
+    const ph = Math.max(1, Math.floor(h * dpr));
+
+    if (card.width !== w || card.height !== h || card.dpr !== dpr) {
+      card.width = w;
+      card.height = h;
+      card.dpr = dpr;
+      card.canvas.width = pw;
+      card.canvas.height = ph;
+      card.inst.resize(w, h);
+    }
+
+    if (lastGlW !== w || lastGlH !== h || lastGlDpr !== dpr) {
+      lastGlW = w;
+      lastGlH = h;
+      lastGlDpr = dpr;
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(w, h, false);
+    }
+    return { pw, ph };
   }
 
-  function mountTo(stage) {
-    if (activeStage === stage) return;
-    if (activeStage) activeStage.removeAttribute('data-scene-ready');
-    activeStage = stage;
-    if (activeStage) {
-      activeStage.appendChild(canvas);
-      if (!contextLost) resizeActive();
-    } else if (canvas.parentNode) {
-      canvas.parentNode.removeChild(canvas);
+  function renderCard(card, tOverride = null) {
+    if (!card || contextLost || destruido) return;
+    const { pw, ph } = asegurarTamanoCard(card);
+    const estatico = esReducido() || estaPausado();
+    const tUse =
+      tOverride !== null
+        ? tOverride
+        : card.tiempoFijo !== null
+          ? card.tiempoFijo
+          : estatico
+            ? card.inst.tiempoEstatico
+            : card.elapsed;
+
+    card.inst.update(tUse, { resaltarRecorrido: estatico && card.resaltarRecorrido });
+    renderer.render(card.inst.scene, card.inst.camera);
+    card.ctx.clearRect(0, 0, pw, ph);
+    card.ctx.drawImage(glCanvas, 0, 0, pw, ph);
+
+    if (card.stage.dataset.sceneReady !== 'true') {
+      card.stage.dataset.sceneReady = 'true';
     }
   }
 
-  function pickMostVisible() {
-    if (destruido) return;
-    let bestStage = null;
-    let bestRatio = 0;
-    for (const [st, r] of ratios.entries()) {
-      const key = st.dataset.ocaScene;
-      if (!instancias[key]) continue;
-      // Prioridad a ARIA en empate de visibilidad (DISEÑO.md)
-      const esEmpateAria = Math.abs(r - bestRatio) < 0.03 && key === 'aria';
-      if (r > bestRatio + 0.03 || esEmpateAria) {
-        bestRatio = r;
-        bestStage = st;
-      }
+  function renderVisibles() {
+    if (contextLost || destruido) return;
+    for (const card of tarjetas.values()) {
+      if (card.visible) renderCard(card);
     }
-    mountTo(bestRatio > 0.05 ? bestStage : null);
-    syncLoop();
   }
 
   function tick(now) {
     raf = 0;
-    if (!activeStage || contextLost || suspendido || destruido || document.hidden || esReducido() || estaPausado() || tiempoFijo !== null) {
+    if (contextLost || suspendido || destruido || document.hidden || !hayAlgunaAnimando()) {
       return;
     }
-    const inst = instancias[activeStage.dataset.ocaScene];
-    const dur = inst?.duracion || ARIS_DURACION;
 
+    let dtSec = 0;
     if (prev !== null) {
       const dtMs = now - prev;
-      elapsed += Math.min(dtMs, 100) / 1000;
+      dtSec = Math.min(dtMs, 100) / 1000;
       if (dprCap > 1.5 && dtMs > 30) {
         slowFrames += 1;
         if (slowFrames >= 12) {
           dprCap = 1.5;
-          resizeActive();
+          slowFrames = 0;
         }
       } else {
         slowFrames = 0;
@@ -213,16 +251,16 @@ export async function iniciarMotorEscenas(opts = {}) {
     }
     prev = now;
 
-    if (cicloUnicoActivo && elapsed >= dur) {
-      elapsed = 0;
-      cicloUnicoActivo = false;
-      renderOne(0);
-      return;
+    // Cada figura visible avanza su propio reloj independiente (9, 12 y 14 s)
+    for (const card of tarjetas.values()) {
+      if (card.visible && card.tiempoFijo === null) {
+        card.elapsed = (card.elapsed + dtSec) % card.inst.duracion;
+      }
     }
 
     const minDelta = 1000 / (esMovil() ? 30 : 60) - 1;
     if (now - lastDraw >= minDelta) {
-      renderOne(elapsed % dur);
+      renderVisibles();
       lastDraw = now;
     }
     raf = window.requestAnimationFrame(tick);
@@ -230,16 +268,14 @@ export async function iniciarMotorEscenas(opts = {}) {
 
   function syncLoop() {
     cancelarRaf();
-    if (!activeStage || contextLost || suspendido || destruido || document.hidden) return;
-    if (tiempoFijo !== null) {
-      renderOne(tiempoFijo);
-      return;
-    }
+    if (contextLost || suspendido || destruido || document.hidden || !hayAlgunaVisible()) return;
     if (esReducido() || estaPausado()) {
-      renderOne();
+      renderVisibles();
       return;
     }
-    raf = window.requestAnimationFrame(tick);
+    if (hayAlgunaAnimando()) {
+      raf = window.requestAnimationFrame(tick);
+    }
   }
 
   function onContextLost(event) {
@@ -253,51 +289,45 @@ export async function iniciarMotorEscenas(opts = {}) {
     if (destruido) return;
     contextLost = false;
     atlas.needsUpdate = true;
+    lastGlW = 0;
+    lastGlH = 0;
     if (!suspendido) {
-      resizeActive();
+      renderVisibles();
       syncLoop();
     }
   }
 
-  // Interacción: clic/toque/teclado inicia un ciclo completo y termina en el ser en reposo;
-  // en pausa o movimiento reducido resalta el recorrido completo sin animarlo.
+  // Interacción independiente por tarjeta: clic/Enter/Espacio reinicia SOLO la suya y sigue en bucle;
+  // en pausa o movimiento reducido resalta el recorrido completo de esa tarjeta sin animar.
   const triggerCleanups = [];
-  stages.forEach((st) => {
-    const key = st.dataset.ocaScene;
-    const inst = instancias[key];
-    const btn = st.closest('button.nivel-figura') || st;
+  for (const card of tarjetas.values()) {
+    const btn = card.stage.closest('button.nivel-figura') || card.stage;
 
     const onActivate = () => {
-      if (!inst) {
-        st.dataset.recorridoActivo = st.dataset.recorridoActivo === 'true' ? 'false' : 'true';
-        return;
-      }
       if (esReducido() || estaPausado()) {
-        resaltarRecorrido = !resaltarRecorrido;
-        st.dataset.recorridoActivo = String(resaltarRecorrido);
-        mountTo(st);
-        renderOne();
+        card.resaltarRecorrido = !card.resaltarRecorrido;
+        card.stage.dataset.recorridoActivo = String(card.resaltarRecorrido);
+        renderCard(card);
         return;
       }
-      tiempoFijo = null;
-      elapsed = 0;
-      cicloUnicoActivo = true;
-      mountTo(st);
-      renderOne(0);
+      card.tiempoFijo = null;
+      card.elapsed = 0;
+      card.visible = true;
+      renderCard(card, 0);
       syncLoop();
     };
 
     const onPointerMove = (e) => {
-      if (!inst || typeof inst.setPointer !== 'function' || esReducido() || estaPausado()) return;
-      const rect = st.getBoundingClientRect();
+      if (typeof card.inst.setPointer !== 'function' || esReducido() || estaPausado()) return;
+      const rect = card.stage.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-      inst.setPointer(nx, ny, true);
+      card.inst.setPointer(nx, ny, true);
     };
 
     const onPointerLeave = () => {
-      if (inst && typeof inst.setPointer === 'function') inst.setPointer(0, 0, false);
+      if (typeof card.inst.setPointer === 'function') card.inst.setPointer(0, 0, false);
     };
 
     btn.addEventListener('click', onActivate);
@@ -308,23 +338,36 @@ export async function iniciarMotorEscenas(opts = {}) {
       btn.removeEventListener('pointermove', onPointerMove);
       btn.removeEventListener('pointerleave', onPointerLeave);
     });
-  });
+  }
 
   const io = new IntersectionObserver(
     (entries) => {
-      for (const e of entries) ratios.set(e.target, e.isIntersecting ? e.intersectionRatio : 0);
-      pickMostVisible();
+      for (const e of entries) {
+        const key = e.target.dataset?.ocaScene;
+        const card = tarjetas.get(key);
+        if (!card) continue;
+        const ratio = e.isIntersecting ? e.intersectionRatio : 0;
+        const antes = card.visible;
+        card.ratio = ratio;
+        card.visible = ratio > UMBRAL_VISIBLE;
+        if (card.visible && !antes && !contextLost && !suspendido) {
+          renderCard(card);
+        }
+      }
+      syncLoop();
     },
-    { threshold: [0, 0.08, 0.25, 0.5, 0.75] },
+    { threshold: [0, 0.25, 0.5, 0.75] },
   );
-  stages.forEach((st) => io.observe(st));
+  for (const card of tarjetas.values()) io.observe(card.stage);
 
-  const ro = new ResizeObserver(() => resizeActive());
-  stages.forEach((st) => ro.observe(st));
+  const ro = new ResizeObserver(() => {
+    if (!contextLost && !suspendido) renderVisibles();
+  });
+  for (const card of tarjetas.values()) ro.observe(card.stage);
 
   const reducedMq = window.matchMedia('(prefers-reduced-motion: reduce)');
-  canvas.addEventListener('webglcontextlost', onContextLost);
-  canvas.addEventListener('webglcontextrestored', onContextRestored);
+  glCanvas.addEventListener('webglcontextlost', onContextLost);
+  glCanvas.addEventListener('webglcontextrestored', onContextRestored);
   document.addEventListener('visibilitychange', syncLoop);
   document.addEventListener('oca-motion-change', syncLoop);
   reducedMq.addEventListener('change', syncLoop);
@@ -337,13 +380,16 @@ export async function iniciarMotorEscenas(opts = {}) {
     io.disconnect();
     ro.disconnect();
     triggerCleanups.forEach((fn) => fn());
-    canvas.removeEventListener('webglcontextlost', onContextLost);
-    canvas.removeEventListener('webglcontextrestored', onContextRestored);
+    glCanvas.removeEventListener('webglcontextlost', onContextLost);
+    glCanvas.removeEventListener('webglcontextrestored', onContextRestored);
     document.removeEventListener('visibilitychange', syncLoop);
     document.removeEventListener('oca-motion-change', syncLoop);
     reducedMq.removeEventListener('change', syncLoop);
     window.removeEventListener('pagehide', onPageHide);
     window.removeEventListener('pageshow', onPageShow);
+    for (const card of tarjetas.values()) {
+      if (card.canvas.parentNode) card.canvas.parentNode.removeChild(card.canvas);
+    }
     Object.values(instancias).forEach((inst) => inst.dispose());
     atlas.dispose();
     renderer.dispose();
@@ -363,7 +409,7 @@ export async function iniciarMotorEscenas(opts = {}) {
     if (event && event.persisted) {
       suspendido = false;
       if (!contextLost) {
-        resizeActive();
+        renderVisibles();
         syncLoop();
       }
     }
@@ -373,25 +419,32 @@ export async function iniciarMotorEscenas(opts = {}) {
   window.addEventListener('pageshow', onPageShow);
 
   const api = {
-    canvas,
+    canvas: glCanvas,
     renderer,
     instancias,
     destruir,
     ir(nombre, t) {
-      const target = stages.find((s) => s.dataset.ocaScene === nombre);
-      if (!target || !instancias[nombre]) return null;
-      tiempoFijo = Number(t);
-      elapsed = tiempoFijo;
-      cancelarRaf();
-      mountTo(target);
-      renderOne(tiempoFijo);
-      return { nombre, t: tiempoFijo, ready: target.dataset.sceneReady === 'true' };
+      const card = tarjetas.get(nombre);
+      if (!card) return null;
+      card.tiempoFijo = Number(t);
+      card.elapsed = card.tiempoFijo % card.inst.duracion;
+      renderCard(card, card.tiempoFijo);
+      return { nombre, t: card.tiempoFijo, ready: card.stage.dataset.sceneReady === 'true' };
     },
     estado() {
+      const relojes = {};
+      for (const [k, card] of tarjetas.entries()) {
+        relojes[k] = {
+          visible: card.visible,
+          elapsed: card.elapsed,
+          duracion: card.inst.duracion,
+          tiempoFijo: card.tiempoFijo,
+          ready: card.stage.dataset.sceneReady === 'true',
+        };
+      }
       return {
-        activo: activeStage?.dataset.ocaScene || null,
-        elapsed,
-        tiempoFijo,
+        relojes,
+        dprCap,
         contextLost,
         suspendido,
         pausado: estaPausado(),

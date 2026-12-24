@@ -105,7 +105,7 @@ test('login restaura el ser flotante con presence.js sin tocar CSP ni lógica de
   assert.doesNotMatch(lpJs, /\bfetch\s*\(|XMLHttpRequest|SiteSession|ObservatoryConfig/);
 });
 
-test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfcache y llama mesh.dispose()', async () => {
+test('motor.js anima las 3 tarjetas visibles con 1 WebGL, relojes independientes (9/12/14 s), recuperación y bfcache', async () => {
   const { iniciarMotorEscenas } = await import('../docs/assets/oca-escenas/motor.js');
 
   const listeners = { win: new Map(), doc: new Map(), canvas: new Map() };
@@ -120,8 +120,9 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
 
   let paused = false;
   let rafId = 0;
-  let activeRaf = 0;
+  let rafQueue = new Map();
   let renders = 0;
+  let drawImages = 0;
   let meshDisposes = 0;
   let rendererDisposes = 0;
   let ioDisconnected = false;
@@ -129,31 +130,53 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
   let ioCb = null;
   let roCb = null;
 
-  const makeEl = (sceneName) => ({
-    dataset: sceneName ? { ocaScene: sceneName } : {},
-    parentNode: null,
-    children: [],
-    className: '',
-    closest() { return this; },
-    setAttribute() {},
-    removeAttribute(k) {
-      if (k === 'data-scene-ready') delete this.dataset.sceneReady;
-    },
-    appendChild(ch) {
-      ch.parentNode = this;
-      this.children.push(ch);
-    },
-    removeChild(ch) {
-      ch.parentNode = null;
-      this.children = this.children.filter((c) => c !== ch);
-    },
-    getBoundingClientRect: () => ({ width: 404, height: 348, left: 0, top: 0 }),
-    addEventListener: (ev, fn) => addL(listeners.canvas, ev, fn),
-    removeEventListener: (ev, fn) => remL(listeners.canvas, ev, fn),
-    getContext: () => ({ clearRect() {}, fillText() {}, fillStyle: '', font: '', textAlign: '', textBaseline: '' }),
-  });
+  const makeEl = (sceneName) => {
+    const elListeners = new Map();
+    return {
+      dataset: sceneName ? { ocaScene: sceneName } : {},
+      parentNode: null,
+      children: [],
+      className: '',
+      width: 0,
+      height: 0,
+      closest() { return this; },
+      setAttribute() {},
+      removeAttribute(k) {
+        if (k === 'data-scene-ready') delete this.dataset.sceneReady;
+      },
+      appendChild(ch) {
+        ch.parentNode = this;
+        this.children.push(ch);
+      },
+      removeChild(ch) {
+        ch.parentNode = null;
+        this.children = this.children.filter((c) => c !== ch);
+      },
+      getBoundingClientRect: () => ({ width: 360, height: 310, left: 0, top: 0 }),
+      addEventListener: (ev, fn) => {
+        if (!sceneName) addL(listeners.canvas, ev, fn);
+        else addL(elListeners, ev, fn);
+      },
+      removeEventListener: (ev, fn) => {
+        if (!sceneName) remL(listeners.canvas, ev, fn);
+        else remL(elListeners, ev, fn);
+      },
+      emitClick: () => emitL(elListeners, 'click'),
+      getContext: () => ({
+        clearRect() {},
+        drawImage() { drawImages++; },
+        fillText() {},
+        fillStyle: '',
+        font: '',
+        textAlign: '',
+        textBaseline: '',
+      }),
+    };
+  };
 
+  const stageAria = makeEl('aria');
   const stageAris = makeEl('aris');
+  const stageFriday = makeEl('friday');
   const glCanvas = makeEl(null);
 
   const prev = {
@@ -164,14 +187,15 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
   };
 
   globalThis.window = {
-    devicePixelRatio: 1,
+    devicePixelRatio: 2,
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-    requestAnimationFrame: () => {
-      activeRaf++;
-      return ++rafId;
+    requestAnimationFrame: (cb) => {
+      const id = ++rafId;
+      rafQueue.set(id, cb);
+      return id;
     },
-    cancelAnimationFrame: () => {
-      activeRaf = Math.max(0, activeRaf - 1);
+    cancelAnimationFrame: (id) => {
+      rafQueue.delete(id);
     },
     addEventListener: (ev, fn) => addL(listeners.win, ev, fn),
     removeEventListener: (ev, fn) => remL(listeners.win, ev, fn),
@@ -179,7 +203,7 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
   globalThis.document = {
     hidden: false,
     documentElement: { hasAttribute: (a) => a === 'data-oca-paused' && paused },
-    querySelectorAll: () => [stageAris],
+    querySelectorAll: () => [stageAria, stageAris, stageFriday],
     createElement: () => makeEl(null),
     addEventListener: (ev, fn) => addL(listeners.doc, ev, fn),
     removeEventListener: (ev, fn) => remL(listeners.doc, ev, fn),
@@ -195,10 +219,18 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
     disconnect() { roDisconnected = true; }
   };
 
+  const runRaf = (now) => {
+    const cbs = [...rafQueue.values()];
+    rafQueue.clear();
+    cbs.forEach((cb) => cb(now));
+  };
+
   class DummyGeo {
     constructor() { this.attributes = { position: { needsUpdate: false } }; }
     setAttribute(k, v) { this.attributes[k] = v; }
     setFromPoints() { return this; }
+    setIndex() {}
+    setDrawRange() {}
     getAttribute() { return { setX() {}, setXYZ() {}, needsUpdate: false }; }
     dispose() {}
   }
@@ -280,31 +312,70 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
   try {
     const ctrl = await iniciarMotorEscenas({ threeModule: mockTHREE });
     assert.ok(ctrl);
-    ioCb([{ target: stageAris, isIntersecting: true, intersectionRatio: 0.85 }]);
-    assert.equal(stageAris.dataset.sceneReady, 'true');
-    assert.ok(renders >= 1);
 
+    // 1) Las tres tarjetas visibles en computadora: TODAS quedan ready y avanzan sus relojes independientes
+    ioCb([
+      { target: stageAria, isIntersecting: true, intersectionRatio: 0.9 },
+      { target: stageAris, isIntersecting: true, intersectionRatio: 0.9 },
+      { target: stageFriday, isIntersecting: true, intersectionRatio: 0.9 },
+    ]);
+    assert.equal(stageAria.dataset.sceneReady, 'true');
+    assert.equal(stageAris.dataset.sceneReady, 'true');
+    assert.equal(stageFriday.dataset.sceneReady, 'true');
+    assert.ok(drawImages >= 3);
+
+    // Avanzar relojes: ARIA, ARIS y FRIDAY avanzan juntas; luego ocultar FRIDAY -> solo ARIA y ARIS siguen
+    runRaf(100);
+    runRaf(150);
+    const e1 = ctrl.estado().relojes;
+    assert.ok(e1.aria.elapsed > 0 && e1.aris.elapsed > 0 && e1.friday.elapsed > 0);
+    const friAntes = e1.friday.elapsed;
+
+    ioCb([{ target: stageFriday, isIntersecting: false, intersectionRatio: 0 }]);
+    runRaf(200);
+    runRaf(260);
+    const e2 = ctrl.estado().relojes;
+    assert.ok(e2.aria.elapsed > e1.aria.elapsed);
+    assert.ok(e2.aris.elapsed > e1.aris.elapsed);
+    assert.equal(e2.friday.elapsed, friAntes, 'reloj de FRIDAY no debe avanzar fuera de pantalla');
+
+    // Clic en ARIS reinicia SOLO el reloj de ARIS, sin tocar ARIA
+    const ariaAntesClick = e2.aria.elapsed;
+    stageAris.emitClick();
+    const e3 = ctrl.estado().relojes;
+    assert.equal(e3.aris.elapsed, 0);
+    assert.equal(e3.aria.elapsed, ariaAntesClick);
+
+    // Volver a mostrar FRIDAY para pruebas de pérdida de contexto y pausa
+    ioCb([{ target: stageFriday, isIntersecting: true, intersectionRatio: 0.8 }]);
+
+    // 2) Pérdida de contexto tras montar: quita sceneReady en las 3 y bloquea render en resize
     let prevented = false;
     emitL(listeners.canvas, 'webglcontextlost', { preventDefault: () => { prevented = true; } });
     assert.equal(prevented, true);
+    assert.equal(stageAria.dataset.sceneReady, undefined);
     assert.equal(stageAris.dataset.sceneReady, undefined);
+    assert.equal(stageFriday.dataset.sceneReady, undefined);
     const rendersBeforeResize = renders;
     roCb();
     assert.equal(renders, rendersBeforeResize, 'resize no debe renderizar con contexto perdido');
-    assert.equal(stageAris.dataset.sceneReady, undefined);
 
+    // Restauración en pausa («Pausar animación»): repinta las 3 visibles en su cuadro quieto y NO arranca RAF
     paused = true;
-    activeRaf = 0;
+    rafQueue.clear();
     emitL(listeners.canvas, 'webglcontextrestored');
-    assert.ok(renders > rendersBeforeResize, 'webglcontextrestored debe repintar incluso en pausa');
+    assert.ok(renders >= rendersBeforeResize + 3, 'webglcontextrestored debe repintar las 3 tarjetas incluso en pausa');
+    assert.equal(stageAria.dataset.sceneReady, 'true');
     assert.equal(stageAris.dataset.sceneReady, 'true');
-    assert.equal(activeRaf, 0, 'en pausa no debe arrancar bucle RAF tras restaurar');
+    assert.equal(stageFriday.dataset.sceneReady, 'true');
+    assert.equal(rafQueue.size, 0, 'en pausa no debe arrancar bucle RAF tras restaurar');
 
+    // 3) Ida y vuelta con Atrás (bfcache: pagehide persisted=true -> pageshow persisted=true)
     paused = false;
     emitL(listeners.doc, 'oca-motion-change');
-    assert.equal(activeRaf, 1);
+    assert.equal(rafQueue.size, 1);
     emitL(listeners.win, 'pagehide', { persisted: true });
-    assert.equal(activeRaf, 0);
+    assert.equal(rafQueue.size, 0);
     assert.equal(meshDisposes, 0, 'pagehide persisted no debe destruir escenas');
     assert.equal(rendererDisposes, 0);
     assert.equal(ioDisconnected, false);
@@ -312,13 +383,17 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
 
     const rendersBeforeReturn = renders;
     emitL(listeners.win, 'pageshow', { persisted: true });
-    assert.ok(renders > rendersBeforeReturn, 'pageshow persisted debe repintar');
-    assert.equal(activeRaf, 1, 'pageshow persisted debe reanudar bucle si no está pausado');
+    assert.ok(renders >= rendersBeforeReturn + 3, 'pageshow persisted debe repintar las 3 tarjetas');
+    assert.equal(rafQueue.size, 1, 'pageshow persisted debe reanudar bucle si no está pausado');
 
-    const snap = ctrl.ir('aris', 6.0);
-    assert.equal(snap.t, 6.0);
-    assert.equal(snap.ready, true);
+    // Control determinista de fotograma ir(clave, t) en las 3
+    for (const [k, tVal] of [['aria', 5.5], ['aris', 6.0], ['friday', 10.0]]) {
+      const snap = ctrl.ir(k, tVal);
+      assert.equal(snap.t, tVal);
+      assert.equal(snap.ready, true);
+    }
 
+    // 4) Salida definitiva (persisted=false): libera InstancedMesh de ARIA, ARIS y FRIDAY + renderer
     emitL(listeners.win, 'pagehide', { persisted: false });
     assert.equal(meshDisposes, 3, 'debe llamar mesh.dispose() en ARIA, ARIS y FRIDAY');
     assert.equal(rendererDisposes, 1);
@@ -708,68 +783,68 @@ test('FRIDAY 14 s: 9 torres al tresbolillo (>=60% silueta visible), mapa continu
     assert.ok(ratio >= 0.6, `Torre ${r.id} solo tiene ${(ratio * 100).toFixed(1)} % visible (mínimo 60 %)`);
   }
 
-  const posPorCuadro = (t) => {
-    const coords = new Array(FRIDAY_TOTAL_GLIFOS);
-    class DummyGeoF {
-      constructor() { this.attributes = { position: { needsUpdate: false } }; }
-      setAttribute(k, v) { this.attributes[k] = v; }
-      setFromPoints() { return this; }
-      setIndex() {}
-      setDrawRange() {}
-      getAttribute() { return { setX() {}, setXYZ() {}, needsUpdate: false }; }
+  let coordsBuf = new Array(FRIDAY_TOTAL_GLIFOS);
+  class DummyGeoF {
+    constructor() { this.attributes = { position: { needsUpdate: false } }; }
+    setAttribute(k, v) { this.attributes[k] = v; }
+    setFromPoints() { return this; }
+    setIndex() {}
+    setDrawRange() {}
+    getAttribute() { return { setX() {}, setXYZ() {}, needsUpdate: false }; }
+    dispose() {}
+  }
+  const mockTF = {
+    Scene: class { add() {} },
+    Group: class {
+      constructor() { this.position = { set() {} }; this.rotation = { y: 0 }; this.scale = { setScalar() {} }; this.visible = true; }
+      add() {}
+    },
+    OrthographicCamera: class { constructor() { this.position = { set() {} }; } lookAt() {} updateProjectionMatrix() {} },
+    PlaneGeometry: DummyGeoF,
+    BoxGeometry: DummyGeoF,
+    BufferGeometry: DummyGeoF,
+    BufferAttribute: class {},
+    InstancedBufferAttribute: class {},
+    Float32BufferAttribute: class {},
+    ShaderMaterial: class { dispose() {} },
+    MeshBasicMaterial: class { dispose() {} },
+    Mesh: class { constructor() { this.position = { set() {} }; this.rotation = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
+    PointsMaterial: class { dispose() {} },
+    Points: class {},
+    LineBasicMaterial: class { dispose() {} },
+    Line: class { constructor() { this.visible = true; this.rotation = { set() {} }; } },
+    Vector3: class {
+      constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+      set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+      normalize() { return this; }
+    },
+    Quaternion: class { setFromRotationMatrix() { return this; } setFromEuler() { return this; } copy() { return this; } slerp() { return this; } },
+    Matrix4: class { lookAt() { return this; } },
+    Euler: class { set() { return this; } },
+    Color: class { constructor() { this.r = 1; this.g = 1; this.b = 1; } copy() { return this; } lerp() { return this; } },
+    Object3D: class {
+      constructor() {
+        this.position = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+        this.rotation = { set() {}, setFromQuaternion() {}, x: 0, y: 0 };
+        this.quaternion = { copy() {} };
+        this.scale = { setScalar() {}, set() {} };
+        this.matrix = {};
+      }
+      updateMatrix() { this.matrix = [this.position.x, this.position.y, this.position.z]; }
+    },
+    NormalBlending: 1,
+    DoubleSide: 2,
+    InstancedMesh: class {
+      constructor() { this.instanceMatrix = { needsUpdate: false }; }
+      setMatrixAt(i, m) { coordsBuf[i] = m.slice(); }
       dispose() {}
-    }
-    const mockT = {
-      Scene: class { add() {} },
-      Group: class {
-        constructor() { this.position = { set() {} }; this.rotation = { y: 0 }; this.scale = { setScalar() {} }; this.visible = true; }
-        add() {}
-      },
-      OrthographicCamera: class { constructor() { this.position = { set() {} }; } lookAt() {} updateProjectionMatrix() {} },
-      PlaneGeometry: DummyGeoF,
-      BoxGeometry: DummyGeoF,
-      BufferGeometry: DummyGeoF,
-      BufferAttribute: class {},
-      InstancedBufferAttribute: class {},
-      Float32BufferAttribute: class {},
-      ShaderMaterial: class { dispose() {} },
-      MeshBasicMaterial: class { dispose() {} },
-      Mesh: class { constructor() { this.position = { set() {} }; this.rotation = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
-      PointsMaterial: class { dispose() {} },
-      Points: class {},
-      LineBasicMaterial: class { dispose() {} },
-      Line: class { constructor() { this.visible = true; this.rotation = { set() {} }; } },
-      Vector3: class {
-        constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
-        set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
-        normalize() { return this; }
-      },
-      Quaternion: class { setFromRotationMatrix() { return this; } setFromEuler() { return this; } copy() { return this; } slerp() { return this; } },
-      Matrix4: class { lookAt() { return this; } },
-      Euler: class { set() { return this; } },
-      Color: class { constructor() { this.r = 1; this.g = 1; this.b = 1; } copy() { return this; } lerp() { return this; } },
-      Object3D: class {
-        constructor() {
-          this.position = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
-          this.rotation = { set() {}, setFromQuaternion() {}, x: 0, y: 0 };
-          this.quaternion = { copy() {} };
-          this.scale = { setScalar() {}, set() {} };
-          this.matrix = {};
-        }
-        updateMatrix() { this.matrix = [this.position.x, this.position.y, this.position.z]; }
-      },
-      NormalBlending: 1,
-      DoubleSide: 2,
-      InstancedMesh: class {
-        constructor() { this.instanceMatrix = { needsUpdate: false }; }
-        setMatrixAt(i, m) { coords[i] = m.slice(); }
-        dispose() {}
-      },
-    };
-    const inst = construirEscenaFriday(mockT, {}, false);
-    inst.update(t);
-    inst.dispose();
-    return coords;
+    },
+  };
+  const instF = construirEscenaFriday(mockTF, {}, false);
+  const posPorCuadro = (t) => {
+    coordsBuf = new Array(FRIDAY_TOTAL_GLIFOS);
+    instF.update(t);
+    return coordsBuf;
   };
 
   const dt = 1 / 30;
