@@ -10,6 +10,7 @@
 
 import { construirEscenaAria } from './aria.js';
 import { construirEscenaAris, ARIS_DURACION, ARIS_TIEMPO_ESTATICO } from './aris.js';
+import { construirEscenaFriday } from './friday.js';
 
 const GLYPHS = '01λ{}<>/+=:.*AB57';
 
@@ -98,6 +99,7 @@ export async function iniciarMotorEscenas(opts = {}) {
   const instancias = {
     aria: construirEscenaAria(THREE, atlas, compacto),
     aris: construirEscenaAris(THREE, atlas, compacto),
+    friday: construirEscenaFriday(THREE, atlas, compacto),
   };
 
   const ratios = new Map();

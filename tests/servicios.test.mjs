@@ -317,7 +317,7 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
     assert.equal(snap.ready, true);
 
     emitL(listeners.win, 'pagehide', { persisted: false });
-    assert.equal(meshDisposes, 2, 'debe llamar mesh.dispose() en ARIA y ARIS');
+    assert.equal(meshDisposes, 3, 'debe llamar mesh.dispose() en ARIA, ARIS y FRIDAY');
     assert.equal(rendererDisposes, 1);
     assert.equal(ioDisconnected, true);
     assert.equal(roDisconnected, true);
@@ -630,4 +630,131 @@ test('ARIA 9 s: pliegue sin glitch, cierre <2 px y todas las esquinas <=0.97 en 
   }
   assert.ok(maxY <= 0.97, `ARIA esquina > 0.97 en Y NDC: ${maxY.toFixed(4)}`);
   assert.ok(maxX <= 0.97, `ARIA esquina > 0.97 en X NDC: ${maxX.toFixed(4)}`);
+});
+
+test('FRIDAY 14 s: 7 torres en ola desde el centro, arcos entre azoteas, cierre <2 px y esquinas <=0.97', async () => {
+  const { evaluarEstadoFriday, construirEscenaFriday, FRIDAY_DURACION, FRIDAY_TOTAL_GLIFOS, FRIDAY_TORRES } = await import('../docs/assets/oca-escenas/friday.js');
+  assert.equal(FRIDAY_DURACION, 14);
+  assert.equal(FRIDAY_TORRES.length, 7);
+  assert.equal(FRIDAY_TOTAL_GLIFOS, 420);
+
+  assert.equal(evaluarEstadoFriday(1.0).fase, 'respira');
+  assert.equal(evaluarEstadoFriday(3.0).fase, 'mapa');
+  const sOla = evaluarEstadoFriday(5.2);
+  assert.equal(sOla.fase, 'ola_ciudad');
+  assert.ok(sOla.crecimientoPorAnillo[0] > sOla.crecimientoPorAnillo[2], 'torre central crece antes que las exteriores');
+  const sCon = evaluarEstadoFriday(8.0);
+  assert.equal(sCon.fase, 'conexiones');
+  assert.ok(sCon.arcos[0] > 0.9 && sCon.arcos[1] > 0.4);
+  const sQuieta = evaluarEstadoFriday(10.0);
+  assert.equal(sQuieta.fase, 'quietud');
+  assert.deepEqual(sQuieta.arcos, [1, 1, 1]);
+  assert.deepEqual(sQuieta.grupos, [1, 1, 1]);
+  const sRet = evaluarEstadoFriday(11.3);
+  assert.equal(sRet.fase, 'regreso');
+  assert.deepEqual(sRet.arcos, [0, 0, 0], 'arcos se recogen antes del regreso');
+
+  const posPorCuadro = (t) => {
+    const coords = new Array(FRIDAY_TOTAL_GLIFOS);
+    class DummyGeoF {
+      constructor() { this.attributes = { position: { needsUpdate: false } }; }
+      setAttribute(k, v) { this.attributes[k] = v; }
+      setFromPoints() { return this; }
+      setDrawRange() {}
+      getAttribute() { return { setX() {}, setXYZ() {}, needsUpdate: false }; }
+      dispose() {}
+    }
+    const mockT = {
+      Scene: class { add() {} },
+      Group: class {
+        constructor() { this.position = { set() {} }; this.rotation = { y: 0 }; this.scale = { setScalar() {} }; this.visible = true; }
+        add() {}
+      },
+      OrthographicCamera: class { constructor() { this.position = { set() {} }; } lookAt() {} updateProjectionMatrix() {} },
+      PlaneGeometry: DummyGeoF,
+      BufferGeometry: DummyGeoF,
+      BufferAttribute: class {},
+      InstancedBufferAttribute: class {},
+      Float32BufferAttribute: class {},
+      ShaderMaterial: class { dispose() {} },
+      PointsMaterial: class { dispose() {} },
+      Points: class {},
+      LineBasicMaterial: class { dispose() {} },
+      Line: class { constructor() { this.visible = true; this.rotation = { set() {} }; } },
+      Vector3: class {
+        constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+        set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+        normalize() { return this; }
+      },
+      Quaternion: class { setFromRotationMatrix() { return this; } setFromEuler() { return this; } copy() { return this; } slerp() { return this; } },
+      Matrix4: class { lookAt() { return this; } },
+      Euler: class { set() { return this; } },
+      Color: class { constructor() { this.r = 1; this.g = 1; this.b = 1; } copy() { return this; } lerp() { return this; } },
+      Object3D: class {
+        constructor() {
+          this.position = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+          this.rotation = { set() {}, setFromQuaternion() {}, x: 0, y: 0 };
+          this.quaternion = { copy() {} };
+          this.scale = { setScalar() {}, set() {} };
+          this.matrix = {};
+        }
+        updateMatrix() { this.matrix = [this.position.x, this.position.y, this.position.z]; }
+      },
+      NormalBlending: 1,
+      DoubleSide: 2,
+      InstancedMesh: class {
+        constructor() { this.instanceMatrix = { needsUpdate: false }; }
+        setMatrixAt(i, m) { coords[i] = m.slice(); }
+        dispose() {}
+      },
+    };
+    const inst = construirEscenaFriday(mockT, {}, false);
+    inst.update(t);
+    inst.dispose();
+    return coords;
+  };
+
+  const dt = 1 / 30;
+  const pLast = posPorCuadro(FRIDAY_DURACION - dt);
+  const pZero = posPorCuadro(0);
+  const pExact = posPorCuadro(FRIDAY_DURACION);
+  const pxPerUnit = 240 / (2 * 2.32);
+  const distPx = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * pxPerUnit;
+  assert.ok(Math.max(...pZero.map((p, i) => distPx(p, pExact[i]))) < 1e-6);
+  const maxWrapPx = Math.max(...pZero.map((p, i) => distPx(p, pLast[i])));
+  assert.ok(maxWrapPx < 2.0, `FRIDAY cierre 14->0 > 2 px: ${maxWrapPx.toFixed(3)} px`);
+
+  // Encuadre NDC <= 0.97 en los 14 s (336 cuadros a 24 fps, 300×240)
+  const camPos = [10, 8.165, 10];
+  const camTarget = [0, -0.15, 0];
+  const fwd = [camTarget[0] - camPos[0], camTarget[1] - camPos[1], camTarget[2] - camPos[2]];
+  const fLen = Math.hypot(...fwd);
+  const fN = fwd.map((v) => v / fLen);
+  const rRaw = [fN[1] * 0 - fN[2] * 1, 0, fN[0] * 1 - fN[1] * 0];
+  const rLen = Math.hypot(...rRaw);
+  const rN = rRaw.map((v) => v / rLen);
+  const uN = [rN[1] * fN[2] - rN[2] * fN[1], rN[2] * fN[0] - rN[0] * fN[2], rN[0] * fN[1] - rN[1] * fN[0]];
+  const halfH = 2.32;
+  const shiftY = 0.08;
+  const halfW = halfH * (300 / 240);
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let maxX = 0;
+  for (let frame = 0; frame < 336; frame++) {
+    const pts = posPorCuadro(frame / 24);
+    for (const p of pts) {
+      const dx = p[0] - camTarget[0];
+      const dy = p[1] - camTarget[1];
+      const dz = p[2] - camTarget[2];
+      const xNdc = (Math.abs(dx * rN[0] + dy * rN[1] + dz * rN[2]) + 0.1) / halfW;
+      const yTop = (dx * uN[0] + dy * uN[1] + dz * uN[2] + 0.1 - shiftY) / halfH;
+      const yBot = (dx * uN[0] + dy * uN[1] + dz * uN[2] - 0.1 - shiftY) / halfH;
+      if (yBot < minY) minY = yBot;
+      if (yTop > maxY) maxY = yTop;
+      if (xNdc > maxX) maxX = xNdc;
+    }
+  }
+  assert.ok(minY >= -0.97, `FRIDAY esquina < -0.97 abajo: ${minY.toFixed(4)}`);
+  assert.ok(maxY <= 0.97, `FRIDAY esquina > +0.97 arriba: ${maxY.toFixed(4)}`);
+  assert.ok(maxX <= 0.97, `FRIDAY esquina > 0.97 en X NDC: ${maxX.toFixed(4)}`);
 });
