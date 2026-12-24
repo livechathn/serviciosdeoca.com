@@ -371,15 +371,28 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
   assert.equal(sEncaje.offsetMedioHex, 0, 'en 6.0 s la última casa ya encajó');
   assert.equal(sEncaje.ejeAlineado, 1, 'las cinco ventanas forman un solo eje en 6.0 s');
 
-  const sPedido = evaluarEstadoAris(7.1);
-  assert.equal(sPedido.fase, 'pedido_eje');
-  assert.ok(sPedido.pedidoProg > 0.4 && sPedido.pedidoProg < 0.8);
-  assert.equal(sPedido.estaciones[0], 1, 'estación 1 (cotizar) encendida');
+  // 3 entregas con reposo de 180 ms cada una (6.45–6.63, 7.12–7.30, 7.82–8.00)
+  const sDwell1a = evaluarEstadoAris(6.48);
+  const sDwell1b = evaluarEstadoAris(6.6);
+  assert.equal(sDwell1a.pedidoProg, 0.25);
+  assert.equal(sDwell1b.pedidoProg, 0.25);
+  assert.equal(sDwell1b.estaciones[0], 1, 'estación 1 (cotizar) encendida tras primera entrega');
+
+  const sDwell2a = evaluarEstadoAris(7.15);
+  const sDwell2b = evaluarEstadoAris(7.28);
+  assert.equal(sDwell2a.pedidoProg, 0.5);
+  assert.equal(sDwell2b.pedidoProg, 0.5);
+  assert.equal(sDwell2b.estaciones[1], 1, 'estación 2 (facturar) encendida tras segunda entrega');
 
   const sQuieto = evaluarEstadoAris(9.0);
   assert.equal(sQuieto.fase, 'quietud');
-  assert.deepEqual(sQuieto.estaciones, [1, 1, 1], 'las tres estaciones conservan su brillo');
+  assert.deepEqual(sQuieto.estaciones, [1, 1, 1], 'las tres estaciones conservan su brillo hasta 10 s');
   assert.equal(sQuieto.pedidoProg, 1);
+
+  // Regreso directo edificio -> esfera, corona primero (piso 4 avanza antes que piso 0)
+  const sRetMid = evaluarEstadoAris(10.6);
+  assert.equal(sRetMid.fase, 'regreso');
+  assert.ok(sRetMid.regresoPorPiso[4] > sRetMid.regresoPorPiso[0], 'corona (piso 4) sale antes que la base');
 
   const sRegreso = evaluarEstadoAris(11.95);
   assert.equal(sRegreso.fase, 'regreso');

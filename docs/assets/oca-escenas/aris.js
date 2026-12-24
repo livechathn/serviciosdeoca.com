@@ -52,59 +52,67 @@ function easeInOutCubic(x) {
 export function evaluarEstadoAris(tRaw) {
   const t = ((tRaw % ARIS_DURACION) + ARIS_DURACION) % ARIS_DURACION;
 
+  // Regreso directo edificio -> esfera (10–12 s), corona primero (piso 4 -> piso 0)
+  const regresoPorPiso = [0, 1, 2, 3, 4].map((f) => {
+    if (t < 10.0) return 0;
+    const inicio = 10.0 + (4 - f) * 0.14;
+    const dur = 12.0 - inicio - 0.04;
+    return easeInOutCubic(clamp01((t - inicio) / dur));
+  });
   const regreso = smooth(10.0, 12.0, t);
+  const enRegreso = t >= 10.0;
 
   // Desfase y formación de las 4 casas (1.5–3.0 s) alrededor del núcleo plano (piso 0)
   const casasProg = [0, 1, 2, 3, 4].map((f) => {
-    if (f === 0) return easeInOutCubic(clamp01((t - 1.55) / 1.05)) * (1 - regreso);
+    if (enRegreso) return 1;
+    if (f === 0) return easeInOutCubic(clamp01((t - 1.55) / 1.05));
     const inicio = 1.5 + (f - 1) * 0.24;
-    return easeOutCubic(clamp01((t - inicio) / 0.8)) * (1 - regreso);
+    return easeOutCubic(clamp01((t - inicio) / 0.8));
   });
 
   // Glitch espacial sin destellos: desfase lateral + micro-saltos corregidos entre 1.5 y 4.0 s
   const tironLateral = [0, 1, 2, 3, 4].map((f) => {
-    if (f === 0) return 0;
+    if (f === 0 || enRegreso) return 0;
     const inicio = 1.5 + (f - 1) * 0.24;
     const dir = f % 2 === 1 ? 1 : -1;
-    // Tirón principal al desplegar
     const u1 = clamp01((t - inicio) / 0.42);
     const p1 = Math.sin(u1 * Math.PI) * 0.42 * dir;
-    // Micro-desfase y corrección visible durante el conteo (2.75–3.85 s, distinto en 2.8 vs 3.5 s)
     const jInicio = 2.75 + (f - 1) * 0.24;
     const u2 = clamp01((t - jInicio) / 0.34);
     const p2 = Math.sin(u2 * Math.PI) * (f % 2 === 0 ? -0.24 : 0.22);
-    return (p1 + p2) * (1 - regreso);
+    return p1 + p2;
   });
 
   // Desfase vertical corto de glitch al saltar una casa antes de asentarse
   const saltoGlitchY = [0, 1, 2, 3, 4].map((f) => {
-    if (f === 0) return 0;
+    if (f === 0 || enRegreso) return 0;
     const jInicio = 2.82 + (f - 1) * 0.22;
     const u = clamp01((t - jInicio) / 0.28);
-    return Math.sin(u * Math.PI) * 0.16 * (1 - regreso);
+    return Math.sin(u * Math.PI) * 0.16;
   });
 
   // Apilado de abajo arriba (4.0–5.65 s) + corrección de medio hexágono en casa 4 (5.65–6.0 s)
   const apiladoProg = [0, 1, 2, 3, 4].map((f) => {
-    if (f === 0) return easeInOutCubic(clamp01((t - 3.95) / 0.48)) * (1 - regreso);
+    if (enRegreso) return 1;
+    if (f === 0) return easeInOutCubic(clamp01((t - 3.95) / 0.48));
     const inicio = 4.18 + (f - 1) * 0.34;
     const dur = f === 4 ? 0.44 : 0.46;
-    return easeInOutCubic(clamp01((t - inicio) / dur)) * (1 - regreso);
+    return easeInOutCubic(clamp01((t - inicio) / dur));
   });
 
   // Techo a dos aguas en las 4 casas (1 = tejado pronunciado, 0 = techo plano en edificio)
   const techoPitched = [0, 1, 2, 3, 4].map((f) => {
-    if (f === 0) return 0;
+    if (f === 0 || enRegreso) return 0;
     const aparece = casasProg[f];
     const aplanaInicio = f < 4 ? 4.2 + (f - 1) * 0.34 : 5.38;
     const aplana = easeInOutCubic(clamp01((t - aplanaInicio) / 0.36));
-    return aparece * (1 - aplana) * (1 - regreso);
+    return aparece * (1 - aplana);
   });
 
   // Puerta visible en las 4 casas mientras son casas individuales (desaparece al apilarse en pisos)
   const puertaCasa = [0, 1, 2, 3, 4].map((f) => {
-    if (f === 0) return 0;
-    return casasProg[f] * (1 - apiladoProg[f]) * (1 - regreso);
+    if (f === 0 || enRegreso) return 0;
+    return casasProg[f] * (1 - apiladoProg[f]);
   });
 
   // Desplazamiento de medio hexágono en la última casa (piso 4) que encaja en 5.80–6.0 s
@@ -115,20 +123,41 @@ export function evaluarEstadoAris(tRaw) {
     offsetMedioHex = llega * (1 - encaje) * 0.44;
   }
 
-  // Eje vertical de 5 ventanas alineado en 6.0–10.2 s
-  const ejeAlineado = smooth(5.92, 6.0, t) * (1 - smooth(10.0, 10.55, t));
+  // Eje vertical de 5 ventanas alineado en 6.0–10.0 s
+  const ejeAlineado = smooth(5.92, 6.0, t) * (1 - smooth(10.0, 10.3, t));
 
-  // Recorrido del pedido (λ escarlata) subiendo por el eje (6.0–8.0 s)
-  const pedidoProg = t < 6.0 ? 0 : t <= 8.0 ? easeInOutCubic((t - 6.0) / 2.0) : t <= 10.0 ? 1 : 1 - smooth(10.0, 10.7, t);
+  // Recorrido del pedido (λ escarlata) en 3 entregas con reposo de 180 ms en cada estación (6.0–8.0 s):
+  // Estación 1 (Cotizar, piso 1 = 0.25): sube 6.00–6.45, reposo 6.45–6.63
+  // Estación 2 (Facturar, piso 2 = 0.50): sube 6.63–7.12, reposo 7.12–7.30
+  // Estación 3 (Despachar, piso 4 = 1.00): sube 7.30–7.82, reposo 7.82–8.00
+  let pedidoProg = 0;
+  if (t >= 6.0 && t < 6.45) {
+    pedidoProg = 0.25 * easeInOutCubic((t - 6.0) / 0.45);
+  } else if (t >= 6.45 && t < 6.63) {
+    pedidoProg = 0.25;
+  } else if (t >= 6.63 && t < 7.12) {
+    pedidoProg = 0.25 + 0.25 * easeInOutCubic((t - 6.63) / 0.49);
+  } else if (t >= 7.12 && t < 7.3) {
+    pedidoProg = 0.5;
+  } else if (t >= 7.3 && t < 7.82) {
+    pedidoProg = 0.5 + 0.5 * easeInOutCubic((t - 7.3) / 0.52);
+  } else if (t >= 7.82 && t <= 10.0) {
+    pedidoProg = 1.0;
+  } else if (t > 10.0) {
+    pedidoProg = 1.0 - smooth(10.0, 10.25, t);
+  }
 
-  // Tres estaciones encendidas en orden: Cotizar (piso 1), Facturar (pisos 2–3), Despachar (piso 4)
+  // Tres estaciones encendidas al llegar cada entrega y conservando trazo escarlata hasta 10.0 s
+  const apagarTrazos = 1 - smooth(10.0, 10.35, t);
   const estaciones = [
-    clamp01((pedidoProg - 0.16) / 0.14),
-    clamp01((pedidoProg - 0.52) / 0.14),
-    clamp01((pedidoProg - 0.86) / 0.12),
+    smooth(6.4, 6.5, t) * apagarTrazos,
+    smooth(7.08, 7.18, t) * apagarTrazos,
+    smooth(7.78, 7.88, t) * apagarTrazos,
   ];
 
-  const arquiGlobal = Math.max(casasProg[1], casasProg[2], casasProg[3], casasProg[4]);
+  const arquiGlobal = enRegreso
+    ? 1 - regreso
+    : Math.max(casasProg[1], casasProg[2], casasProg[3], casasProg[4]);
   const hexMix = 1 - arquiGlobal;
 
   let fase = 'respira';
@@ -143,6 +172,8 @@ export function evaluarEstadoAris(tRaw) {
     t,
     fase,
     regreso,
+    regresoPorPiso,
+    enRegreso,
     hexMix,
     casasProg,
     tironLateral,
@@ -334,6 +365,22 @@ export function construirEscenaAris(THREE, atlas, compacto) {
   const axisLine = new THREE.Line(axisGeo, axisMat);
   axisLine.visible = false;
   root.add(axisLine);
+
+  // Tres trazos horizontales escarlata que se encienden y permanecen hasta 10 s (pisos 1, 2 y 4)
+  const stationFloors = [1, 2, 4];
+  const stationTraces = stationFloors.map((sf) => {
+    const sy = groundY + 0.32 + sf * floorH;
+    const g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-halfW, sy, halfW + 0.03),
+      new THREE.Vector3(halfW + 0.03, sy, halfW + 0.03),
+      new THREE.Vector3(halfW + 0.03, sy, -halfW),
+    ]);
+    const m = new THREE.LineBasicMaterial({ color: 0xd1092b, transparent: true, opacity: 0.0 });
+    const line = new THREE.Line(g, m);
+    line.visible = false;
+    root.add(line);
+    return { geo: g, mat: m, line, floor: sf };
+  });
 
   // Geometría única de las 320 celdas-glifo (flush horizontalmente, separación clara entre pisos)
   const total = ARIS_TOTAL_GLIFOS;
@@ -547,7 +594,7 @@ export function construirEscenaAris(THREE, atlas, compacto) {
     }
 
     // Líneas horizontales de losa visibles cuando el edificio está apilado
-    const apilGlobal = st.apiladoProg[4];
+    const apilGlobal = st.enRegreso ? 1 - st.regreso : st.apiladoProg[4];
     slabMat.opacity = Math.max(0, apilGlobal * 0.65);
 
     // Eje vertical de 5 ventanas (x alineado a columna 4: -halfW + 4.5 * stepCol)
@@ -556,7 +603,7 @@ export function construirEscenaAris(THREE, atlas, compacto) {
     const topWindowY = groundY + 0.32 + 4 * floorH;
     const lambdaAxisY = baseWindowY + st.pedidoProg * (topWindowY - baseWindowY);
 
-    const showAxis = st.pedidoProg > 0.01 || resaltar;
+    const showAxis = (st.pedidoProg > 0.01 && !st.enRegreso) || resaltar;
     axisLine.visible = showAxis;
     if (showAxis) {
       const topY = resaltar ? topWindowY : lambdaAxisY;
@@ -572,6 +619,13 @@ export function construirEscenaAris(THREE, atlas, compacto) {
     const st0 = resaltar ? 1 : st.estaciones[0];
     const st1 = resaltar ? 1 : st.estaciones[1];
     const st2 = resaltar ? 1 : st.estaciones[2];
+    const stVals = [st0, st1, st2];
+
+    stationTraces.forEach((tr, sIdx) => {
+      const v = stVals[sIdx];
+      tr.line.visible = v > 0.02;
+      tr.mat.opacity = v * 0.92;
+    });
 
     for (let i = 0; i < total; i++) {
       const c = cells[i];
@@ -580,6 +634,7 @@ export function construirEscenaAris(THREE, atlas, compacto) {
       const pApil = st.apiladoProg[f];
       const pPitch = st.techoPitched[f];
       const pPuerta = st.puertaCasa[f];
+      const pRet = st.regresoPorPiso[f];
 
       // 1) SER: piel hexagonal continua respirando (100 % periódica en 12 s)
       const th = c.sTheta + (c.isLambda ? Math.sin(faseCiclo * 2) * 0.08 : sphereSpin);
@@ -594,51 +649,80 @@ export function construirEscenaAris(THREE, atlas, compacto) {
       mRot.lookAt(vLook, vPos.set(sx, sy, sz), vUp);
       qSphere.setFromRotationMatrix(mRot);
 
-      // 2) CUATRO CASAS (f=1..4) con techo a dos aguas + puerta, y núcleo plano (f=0) en el suelo
-      const hOff = houseOffsets[f];
-      const houseScale = f === 0 ? 0.72 : 0.64;
-      // En f=0 (núcleo plano durante 1.5-4.0 s), todas las celdas se aplanan en el suelo para que solo se cuenten 4 casas
-      const flatY = f === 0 ? c.ly * 0.12 : c.ly * houseScale;
-      let hx = hOff.x + c.lx * houseScale + st.tironLateral[f];
-      let hy = hOff.y + flatY + st.saltoGlitchY[f];
-      let hz = hOff.z + c.lz * houseScale;
-      let pitchTilt = 0;
-
-      if (c.face === 'roof' && pPitch > 0.001) {
-        hy += c.ridgeHeight * houseScale * pPitch;
-        pitchTilt = c.slopeSide * 0.66 * pPitch;
-      }
-
       // 3) EDIFICIO de 5 pisos horizontales claros + encaje de medio hexágono en piso 4
       const snapOffset = f === 4 ? st.offsetMedioHex : 0;
       const bx = c.lx + snapOffset;
       const by = groundY + 0.32 + f * floorH + c.ly;
       const bz = c.lz;
 
-      const curvePull = st.regreso > 0.001 ? Math.sin(st.regreso * Math.PI) * 0.42 * (f - 2) * 0.3 : 0;
+      let px;
+      let py;
+      let pz;
+      let archMix;
 
-      const cx = hx + (bx - hx) * pApil;
-      const cy = hy + (by - hy) * pApil;
-      const cz = hz + (bz - hz) * pApil;
+      if (st.enRegreso) {
+        // Regreso directo edificio -> esfera por bandas curvas (corona primero), dejando aire al centro
+        const startX = c.isLambda ? winX : bx;
+        const startY = c.isLambda ? topWindowY : by;
+        const startZ = c.isLambda ? axisZ + 0.04 : bz;
 
-      let px = sx + (cx - sx) * pCasa + curvePull;
-      let py = sy + (cy - sy) * pCasa;
-      let pz = sz + (cz - sz) * pCasa;
+        const arcOut = Math.sin(pRet * Math.PI);
+        if (c.isLambda) {
+          // La λ escarlata regresa por delante (hacia la cámara +X,+Y,+Z), nunca oculta
+          const pLam = st.regreso;
+          const arcLam = Math.sin(pLam * Math.PI);
+          px = startX + (sx - startX) * pLam + arcLam * 0.45;
+          py = startY + (sy - startY) * pLam + arcLam * 0.25;
+          pz = startZ + (sz - startZ) * pLam + arcLam * 0.55;
+          archMix = 1 - pLam;
+        } else {
+          // Bandas curvas expandiéndose radialmente hacia afuera (aire libre en el centro)
+          px = startX + (sx - startX) * pRet + vNormal.x * arcOut * 0.56;
+          py = startY + (sy - startY) * pRet + vNormal.y * arcOut * 0.32;
+          pz = startZ + (sz - startZ) * pRet + vNormal.z * arcOut * 0.56;
+          archMix = 1 - pRet;
+        }
+        eArch.set(c.rx, c.ry, c.rz);
+        qArch.setFromEuler(eArch);
+        qFinal.copy(qArch).slerp(qSphere, c.isLambda ? st.regreso : pRet);
+      } else {
+        // 2) CUATRO CASAS (f=1..4) con techo a dos aguas + puerta, y núcleo plano (f=0) en el suelo
+        const hOff = houseOffsets[f];
+        const houseScale = f === 0 ? 0.72 : 0.64;
+        const flatY = f === 0 ? c.ly * 0.12 : c.ly * houseScale;
+        const hx = hOff.x + c.lx * houseScale + st.tironLateral[f];
+        let hy = hOff.y + flatY + st.saltoGlitchY[f];
+        const hz = hOff.z + c.lz * houseScale;
+        let pitchTilt = 0;
 
-      // LA λ escarlata única viaja por el eje vertical (6.0–10.0 s) sin duplicarse
-      if (c.isLambda && (st.pedidoProg > 0.001 || resaltar)) {
-        const ejeY = resaltar ? topWindowY : lambdaAxisY;
-        const mixAxis = resaltar ? 1 : st.ejeAlineado;
-        px = px + (winX - px) * mixAxis;
-        py = py + (ejeY - py) * mixAxis;
-        pz = pz + ((axisZ + 0.04) - pz) * mixAxis;
+        if (c.face === 'roof' && pPitch > 0.001) {
+          hy += c.ridgeHeight * houseScale * pPitch;
+          pitchTilt = c.slopeSide * 0.66 * pPitch;
+        }
+
+        const cx = hx + (bx - hx) * pApil;
+        const cy = hy + (by - hy) * pApil;
+        const cz = hz + (bz - hz) * pApil;
+
+        px = sx + (cx - sx) * pCasa;
+        py = sy + (cy - sy) * pCasa;
+        pz = sz + (cz - sz) * pCasa;
+        archMix = pCasa;
+
+        // LA λ escarlata única viaja por el eje vertical (6.0–10.0 s) sin duplicarse
+        if (c.isLambda && (st.pedidoProg > 0.001 || resaltar)) {
+          const ejeY = resaltar ? topWindowY : lambdaAxisY;
+          const mixAxis = resaltar ? 1 : st.ejeAlineado;
+          px = px + (winX - px) * mixAxis;
+          py = py + (ejeY - py) * mixAxis;
+          pz = pz + ((axisZ + 0.04) - pz) * mixAxis;
+        }
+
+        const rxArch = f === 0 && pApil < 0.99 ? c.rx + (-Math.PI / 2 - c.rx) * (1 - pApil) : c.rx;
+        eArch.set(rxArch, c.ry, c.rz + pitchTilt);
+        qArch.setFromEuler(eArch);
+        qFinal.copy(qSphere).slerp(qArch, pCasa);
       }
-
-      // Orientación arquitectónica (en f=0 plano en suelo se tumba horizontalmente hasta apilarse)
-      const rxArch = f === 0 && pApil < 0.99 ? c.rx + (-Math.PI / 2 - c.rx) * (1 - pApil) : c.rx;
-      eArch.set(rxArch, c.ry, c.rz + pitchTilt);
-      qArch.setFromEuler(eArch);
-      qFinal.copy(qSphere).slerp(qArch, pCasa);
 
       if (pointer.strength > 0.01) {
         const dx = px - pointer.x * 2.2;
@@ -656,7 +740,7 @@ export function construirEscenaAris(THREE, atlas, compacto) {
       // Escala: en el ser, hexágonos amplios que forman piel continua; en techos de casas, más anchos para cubrir el tejado
       const scaleSer = c.isLambda ? 1.55 : 1.32;
       const scaleArq = c.isLambda ? 1.38 : c.face === 'roof' ? (1.58 + 0.22 * pPitch) : 1.0;
-      const scaleFinal = scaleSer + (scaleArq - scaleSer) * pCasa;
+      const scaleFinal = scaleSer + (scaleArq - scaleSer) * archMix;
 
       dummy.position.set(px, py, pz);
       dummy.quaternion.copy(qFinal);
@@ -664,9 +748,8 @@ export function construirEscenaAris(THREE, atlas, compacto) {
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 
-      const archMix = pCasa;
       const stationGlow =
-        f === 1 ? st0 : f === 2 || f === 3 ? st1 : f === 4 ? st2 : st.ejeAlineado * 0.6;
+        f === 1 ? st0 : f === 2 ? st1 : f === 4 ? st2 : st.ejeAlineado * 0.45;
 
       if (c.isLambda) {
         tmpInk.copy(colScarlet);
@@ -674,14 +757,14 @@ export function construirEscenaAris(THREE, atlas, compacto) {
       } else if (c.face === 'right') {
         tmpBg.copy(colSkinBg).lerp(colPlumDeep, archMix);
         tmpInk.copy(colViolet).lerp(colLavender, archMix);
-        if (stationGlow > 0.05 && c.row === 1 && c.col === 3) {
-          tmpInk.lerp(colScarlet, stationGlow * 0.85);
+        if (stationGlow > 0.05 && c.row === 1) {
+          // Trazo escarlata sutil en la franja activada
+          tmpInk.lerp(colScarlet, stationGlow * 0.72);
         }
       } else if (c.face === 'roof') {
         tmpBg.copy(colSkinBg).lerp(colRoof, archMix);
         tmpInk.copy(colPlum).lerp(colViolet, archMix * 0.65);
         if (pPitch > 0.1) {
-          // Tejado escarlata/ciruela nítido en las 4 casas para reconocerlas en < 1 s
           tmpBg.lerp(colRoofHouse, pPitch * 0.88);
           tmpInk.lerp(colWhite, pPitch * 0.9);
         }
@@ -689,13 +772,15 @@ export function construirEscenaAris(THREE, atlas, compacto) {
         tmpBg.copy(colSkinBg).lerp(colWhite, archMix);
         tmpInk.copy(f % 2 === 0 ? colPlum : colViolet);
         if (c.isDoor && pPuerta > 0.1) {
-          // Puerta escarlata clara en cada una de las 4 casas
           tmpBg.lerp(colScarlet, pPuerta * 0.92);
           tmpInk.lerp(colWhite, pPuerta * 0.92);
+        } else if (stationGlow > 0.05 && c.row === 1) {
+          // Franja activada conserva un trazo escarlata nítido hasta 10 s
+          tmpInk.lerp(colScarlet, stationGlow * (c.isWindow ? 1.0 : 0.75));
+          tmpBg.lerp(colLavender, stationGlow * (c.isWindow ? 0.55 : 0.22));
         } else if (c.isWindow && (st.ejeAlineado > 0.05 || resaltar)) {
-          const winLit = Math.max(st.ejeAlineado * 0.35, stationGlow);
-          tmpInk.lerp(colScarlet, winLit);
-          tmpBg.lerp(colLavender, winLit * 0.45);
+          tmpInk.lerp(colScarlet, st.ejeAlineado * 0.4);
+          tmpBg.lerp(colLavender, st.ejeAlineado * 0.25);
         }
       }
 
@@ -733,6 +818,10 @@ export function construirEscenaAris(THREE, atlas, compacto) {
     slabMat.dispose();
     axisGeo.dispose();
     axisMat.dispose();
+    stationTraces.forEach((tr) => {
+      tr.geo.dispose();
+      tr.mat.dispose();
+    });
     hexShellGeos.forEach((g) => g.dispose());
     hexShellMats.forEach((m) => m.dispose());
   }
