@@ -1,10 +1,11 @@
 /**
  * Escena ARIA · Parte 1C («La piel se vuelve arquitectura» — Casa, 9 s).
- * Conservación total de la materia (160 celdas-glifo en un único InstancedMesh):
- *   0.0–1.5 s : El ser de piel hexagonal respira (la λ escarlata vive en su piel frontal).
- *   1.5–3.5 s : Pliegue hacia dentro como papel (sin glitch ni rebote): paredes, primer faldón
- *               y la última arista del tejado cierra justo sobre la λ dejándola encendida en la ventana.
- *   3.5–5.0 s : Recorrido del pedido (λ) dando una vuelta completa a la casa y encendiendo la ventana.
+ * Conservación total de la materia (172 celdas-glifo en un único InstancedMesh):
+ *   0.0–1.5 s : El ser de piel hexagonal regular respira (la λ escarlata vive en su piel frontal).
+ *   1.5–3.5 s : Pliegue hacia dentro como papel (sin glitch ni rebote): paredes, frontón triangular
+ *               cerrado, faldón trasero y última arista del tejado asentada sobre los muros cerrando
+ *               justo sobre la λ en la ventana.
+ *   3.5–5.0 s : Recorrido del pedido (λ) dando la vuelta a la casa (ruta oculta detrás de la casa).
  *   5.0–7.0 s : Casa quieta (encuadre final de maqueta).
  *   7.0–9.0 s : Regreso suave por curvas al ser respirando (cierre C∞ exacto 9 -> 0, <2 px).
  */
@@ -16,8 +17,8 @@ const OMEGA_CICLO = (Math.PI * 2) / ARIA_DURACION;
 const GLYPHS = '01λ{}<>/+=:.*AB57';
 const GLYPH_LAMBDA = 2; // 'λ'
 
-// 48 fachada izq (+Z, 8×6) + 48 fachada der (+X, 8×6) + 64 techo a dos aguas (8×8) = 160
-export const ARIA_TOTAL_GLIFOS = 48 + 48 + 64;
+// 48 fachada izq (+Z, 8×6) + 12 frontón triangular (+Z) + 48 fachada der (+X, 8×6) + 64 techo (8×8) = 172
+export const ARIA_TOTAL_GLIFOS = 48 + 12 + 48 + 64;
 
 function clamp01(x) {
   return x < 0 ? 0 : x > 1 ? 1 : x;
@@ -41,8 +42,6 @@ export function evaluarEstadoAria(tRaw) {
   const enRegreso = t >= 7.0;
   const regreso = smooth(7.0, 9.0, t);
 
-  // Pliegue escalonado como sobre: paredes primero (1.5–2.85 s), faldón trasero (2.0–3.15 s),
-  // última arista del tejado frontal cerrando justo sobre la λ (2.35–3.50 s)
   const plieguePared = enRegreso
     ? 1 - easeInOutCubic(clamp01((t - 7.3) / 1.65))
     : easeInOutCubic(clamp01((t - 1.5) / 1.35));
@@ -53,11 +52,9 @@ export function evaluarEstadoAria(tRaw) {
     ? 1 - easeInOutCubic(clamp01((t - 7.0) / 1.85))
     : easeInOutCubic(clamp01((t - 2.35) / 1.15));
 
-  // Recorrido del pedido dando la vuelta a la casa (3.5–5.0 s)
   const recorridoProg =
     t < 3.5 ? 0 : t <= 5.0 ? easeInOutCubic((t - 3.5) / 1.5) : t <= 7.0 ? 1 : 0;
 
-  // Ventana encendida al cerrar la última arista del tejado sobre la λ (3.4 s) y reforzada tras la vuelta (5.0 s)
   const apagar = 1 - smooth(7.0, 7.22, t);
   const ventanaEncendida = Math.max(smooth(3.32, 3.5, t) * 0.72, smooth(4.75, 5.0, t)) * apagar;
   const rutaVisible = smooth(3.48, 3.62, t) * apagar;
@@ -165,7 +162,6 @@ function crearMaterialCeldas(THREE, atlas) {
 export function construirEscenaAria(THREE, atlas, compacto) {
   const scene = new THREE.Scene();
 
-  // Misma cámara isométrica fija que ARIS (sin zoom entre escenas)
   const halfHBase = 2.32;
   const camera = new THREE.OrthographicCamera(-halfHBase, halfHBase, halfHBase, -halfHBase, 0.1, 40);
   camera.position.set(10, 8.165, 10);
@@ -188,7 +184,7 @@ export function construirEscenaAria(THREE, atlas, compacto) {
   const gridMat = new THREE.PointsMaterial({ color: 0xd5c0cc, size: compacto ? 2.6 : 3.2, sizeAttenuation: false });
   root.add(new THREE.Points(gridGeo, gridMat));
 
-  // Circuito perimetral escarlata alrededor de la casa (se recoge en 7.0–7.22 s)
+  // Circuito perimetral escarlata alrededor de la casa (oculto detrás de la casa gracias al núcleo opaco)
   const trackR = 1.44;
   const trackY = groundY + 0.02;
   const trackPts = [
@@ -203,6 +199,21 @@ export function construirEscenaAria(THREE, atlas, compacto) {
   const trackLine = new THREE.Line(trackGeo, trackMat);
   trackLine.visible = false;
   root.add(trackLine);
+
+  // Dimensiones de la casa (alero asentado exacto sobre los muros: ridgePeak = halfW * tan(roofSlopeAngle))
+  const halfW = 0.78;
+  const wallH = 1.08;
+  const eaveY = groundY + wallH;
+  const roofSlopeAngle = 0.62;
+  const ridgePeak = halfW * Math.tan(roofSlopeAngle);
+
+  // Núcleo interior opaco (oculta el tramo trasero de la ruta roja tras la casa; oculto en el ser)
+  const coreGeo = new THREE.BoxGeometry(halfW * 1.94, wallH * 0.98, halfW * 1.94);
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xfcfafc, depthWrite: true });
+  const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+  coreMesh.position.set(0, groundY + wallH * 0.5, 0);
+  coreMesh.visible = false;
+  root.add(coreMesh);
 
   // Tres anillos hexagonales exteriores del ser inicial
   const hexShellGroup = new THREE.Group();
@@ -231,14 +242,13 @@ export function construirEscenaAria(THREE, atlas, compacto) {
   hexShellGroup.position.set(0, sphereCenterY, 0);
   root.add(hexShellGroup);
 
-  // Dimensiones de la casa (huella ~35 % del ancho, techo a dos aguas pronunciado, puerta y ventana)
-  const halfW = 0.78;
-  const wallH = 1.08;
+  // Geometría cuadrada 1:1 para que todos los hexágonos del ser sean regulares
+  const cellBase = 0.195;
+  const geo = new THREE.PlaneGeometry(cellBase, cellBase);
   const wallCols = 8;
   const wallRows = 6;
   const stepCol = (halfW * 2) / wallCols; // 0.195
   const stepRow = wallH / wallRows;       // 0.18
-  const geo = new THREE.PlaneGeometry(stepCol * 1.04, stepRow * 1.04);
 
   const total = ARIA_TOTAL_GLIFOS;
   const glyphs = new Float32Array(total);
@@ -250,7 +260,7 @@ export function construirEscenaAria(THREE, atlas, compacto) {
   const cells = [];
   let idx = 0;
 
-  // 1) Fachada frontal izquierda (+Z, iluminada, puerta a la derecha y ventana a la izquierda)
+  // 1) Fachada frontal izquierda (+Z, 8×6 = 48)
   for (let r = 0; r < wallRows; r++) {
     for (let c = 0; c < wallCols; c++) {
       const lx = -halfW + (c + 0.5) * stepCol;
@@ -268,6 +278,8 @@ export function construirEscenaAria(THREE, atlas, compacto) {
         rx: 0,
         ry: 0,
         rz: 0,
+        sxArq: 1.04,
+        syArq: (stepRow / cellBase) * 1.05,
         isDoor,
         isWindow,
         isLambda: false,
@@ -276,7 +288,38 @@ export function construirEscenaAria(THREE, atlas, compacto) {
     }
   }
 
-  // 2) Fachada frontal derecha (+X, sombra ciruela profunda)
+  // 2) Frontón triangular frontal (+Z, 6 + 4 + 2 = 12 glifos claros reutilizados de la piel)
+  const gableRows = [
+    { count: 6, yFrac: 0.18, halfSpan: halfW * 0.72 },
+    { count: 4, yFrac: 0.48, halfSpan: halfW * 0.44 },
+    { count: 2, yFrac: 0.76, halfSpan: halfW * 0.18 },
+  ];
+  for (const gr of gableRows) {
+    const stepG = (gr.halfSpan * 2) / gr.count;
+    for (let c = 0; c < gr.count; c++) {
+      const lx = -gr.halfSpan + (c + 0.5) * stepG;
+      const ly = eaveY + ridgePeak * gr.yFrac;
+      cells.push({
+        idx,
+        face: 'gable',
+        group: 'wall',
+        lx,
+        ly,
+        lz: halfW,
+        rx: 0,
+        ry: 0,
+        rz: 0,
+        sxArq: 1.08,
+        syArq: 0.94,
+        isDoor: false,
+        isWindow: false,
+        isLambda: false,
+      });
+      idx++;
+    }
+  }
+
+  // 3) Fachada frontal derecha (+X, 8×6 = 48)
   for (let r = 0; r < wallRows; r++) {
     for (let c = 0; c < wallCols; c++) {
       const lx = halfW;
@@ -292,6 +335,8 @@ export function construirEscenaAria(THREE, atlas, compacto) {
         rx: 0,
         ry: Math.PI / 2,
         rz: 0,
+        sxArq: 1.04,
+        syArq: (stepRow / cellBase) * 1.05,
         isDoor: false,
         isWindow: false,
         isLambda: false,
@@ -300,20 +345,21 @@ export function construirEscenaAria(THREE, atlas, compacto) {
     }
   }
 
-  // 3) Techo a dos aguas cerrado (8×8 = 64, inclinación por normal en eje Y con rx=-π/2)
-  const roofSlopeAngle = 0.62;
+  // 4) Techo a dos aguas asentado sobre los muros (alero toca exacto el borde del muro en |lx|=halfW)
   const cosS = Math.cos(roofSlopeAngle);
-  const sinS = Math.sin(roofSlopeAngle);
-  const eaveY = groundY + wallH;
+  const tanS = Math.tan(roofSlopeAngle);
   const roofOverhang = 0.88;
+  const slopeLen = (halfW + 0.12) / cosS; // 0.12 de alero sobresaliendo limpio
+  const stepSlope = slopeLen / 4;
   for (let rz = 0; rz < 8; rz++) {
     const lz = -roofOverhang + (rz + 0.5) * ((roofOverhang * 2) / 8);
     for (let rx = 0; rx < 8; rx++) {
-      const slopeSide = rx < 4 ? -1 : 1; // -1 faldón izq (cierra al final sobre la λ), +1 faldón der
-      const localStep = rx < 4 ? 3.5 - rx : rx - 3.5; // 0.5..3.5 desde la cumbrera hacia el alero
-      const sDist = localStep * 0.255;
+      const slopeSide = rx < 4 ? -1 : 1;
+      const localStep = rx < 4 ? 3.5 - rx : rx - 3.5; // 0.5..3.5 desde la cumbrera al alero
+      const sDist = localStep * stepSlope;
       const lx = slopeSide * sDist * cosS;
-      const ly = eaveY + (0.94 - sDist * sinS);
+      // ly = eaveY + halfW*tan(angle) - |lx|*tan(angle): en |lx|=halfW toca exacto eaveY!
+      const ly = eaveY + ridgePeak - Math.abs(lx) * tanS + 0.015;
       cells.push({
         idx,
         face: 'roof',
@@ -324,6 +370,8 @@ export function construirEscenaAria(THREE, atlas, compacto) {
         rx: -Math.PI / 2,
         ry: slopeSide * roofSlopeAngle,
         rz: 0,
+        sxArq: 1.48,
+        syArq: 1.24,
         isDoor: false,
         isWindow: false,
         isLambda: false,
@@ -332,18 +380,17 @@ export function construirEscenaAria(THREE, atlas, compacto) {
     }
   }
 
-  // LA λ escarlata única: celda central de la ventana frontal
   const lambdaCell = cells.find((c) => c.face === 'front' && c.isWindow);
   if (lambdaCell) lambdaCell.isLambda = true;
 
-  // Red hexagonal en la esfera (10 filas × 16 columnas = 160 exactos)
+  // Red hexagonal regular en la esfera (172 celdas distribuidas por Fibonacci/latitud uniforme)
   const sphereR = 1.28;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < total; i++) {
     const cell = cells[i];
-    const row = Math.floor(i / 16);
-    const col = i % 16;
-    const phi = 0.24 + ((row + 0.5) / 10) * (Math.PI - 0.48);
-    const theta = ((col + (row % 2) * 0.5) / 16) * Math.PI * 2;
+    const yNorm = 1 - ((i + 0.5) / total) * 2;
+    const phi = Math.acos(Math.max(-0.96, Math.min(0.96, yNorm)));
+    const theta = (i * goldenAngle) % (Math.PI * 2);
 
     if (cell.isLambda) {
       cell.sPhi = Math.PI * 0.46;
@@ -404,7 +451,6 @@ export function construirEscenaAria(THREE, atlas, compacto) {
     pointer.active = Boolean(active);
   }
 
-  // Posición en el rombo perimetral para recorridoProg ∈ [0, 1]
   function puntoEnCircuito(u) {
     const seg = u * 4;
     const i = Math.min(3, Math.floor(seg));
@@ -434,6 +480,12 @@ export function construirEscenaAria(THREE, atlas, compacto) {
       });
     }
 
+    // Núcleo opaco visible solo cuando la casa está plegada (oculta el tramo trasero de la ruta roja)
+    coreMesh.visible = st.plieguePared > 0.78;
+    if (coreMesh.visible) {
+      coreMesh.scale.setScalar(smooth(0.78, 0.96, st.plieguePared));
+    }
+
     const rVis = resaltar ? 1 : st.rutaVisible;
     trackLine.visible = rVis > 0.02;
     trackMat.opacity = rVis * 0.88;
@@ -445,7 +497,6 @@ export function construirEscenaAria(THREE, atlas, compacto) {
       const pFold =
         c.group === 'roofB' ? st.pliegueTechoB : c.group === 'roofA' ? st.pliegueTechoA : st.plieguePared;
 
-      // 1) SER: piel hexagonal respirando (periódica en 9 s)
       const th = c.sTheta + (c.isLambda ? Math.sin(faseCiclo * 2) * 0.06 : sphereSpin);
       const wave = 0.028 * Math.sin(c.sPhi * 5 + th * 2 - faseCiclo * 3);
       const rS = sphereR * breath * (1 + wave) + (c.isLambda ? 0.1 : 0);
@@ -458,13 +509,11 @@ export function construirEscenaAria(THREE, atlas, compacto) {
       mRot.lookAt(vLook, vPos.set(sx, sy, sz), vUp);
       qSphere.setFromRotationMatrix(mRot);
 
-      // 2) CASA plegada como sobre (sin glitch, curva limpia al desplegar/regresar)
       const arcOut = Math.sin(pFold * Math.PI) * 0.22;
       let px = sx + (c.lx - sx) * pFold + vNormal.x * arcOut;
       let py = sy + (c.ly - sy) * pFold;
       let pz = sz + (c.lz - sz) * pFold + vNormal.z * arcOut;
 
-      // LA λ escarlata: queda encendida en la ventana al cerrar el tejado, da la vuelta en 3.5–5.0 s y vuelve a la ventana
       if (c.isLambda && !st.enRegreso && st.recorridoProg > 0.001 && st.recorridoProg < 0.999) {
         const [tx, ty, tz] = puntoEnCircuito(st.recorridoProg);
         const blend = Math.sin(st.recorridoProg * Math.PI);
@@ -495,15 +544,11 @@ export function construirEscenaAria(THREE, atlas, compacto) {
         }
       }
 
-      const scaleSer = c.isLambda ? 1.55 : 1.38;
-      if (c.face === 'roof') {
-        const sxF = scaleSer + (1.42 - scaleSer) * pFold;
-        const syF = scaleSer + (1.35 - scaleSer) * pFold;
-        dummy.scale.set(sxF, syF, 1);
-      } else {
-        const scaleArq = c.isLambda ? 1.35 : 1.02;
-        dummy.scale.setScalar(scaleSer + (scaleArq - scaleSer) * pFold);
-      }
+      // Hexágonos 1:1 regulares en el ser; ajuste proporcional limpio al plegar en paredes/techo
+      const scaleSer = c.isLambda ? 1.55 : 1.32;
+      const sxFinal = scaleSer + ((c.isLambda ? 1.35 : c.sxArq) - scaleSer) * pFold;
+      const syFinal = scaleSer + ((c.isLambda ? 1.35 : c.syArq) - scaleSer) * pFold;
+      dummy.scale.set(sxFinal, syFinal, 1);
 
       dummy.position.set(px, py, pz);
       dummy.quaternion.copy(qFinal);
@@ -557,6 +602,8 @@ export function construirEscenaAria(THREE, atlas, compacto) {
     mesh.dispose();
     geo.dispose();
     mat.dispose();
+    coreGeo.dispose();
+    coreMat.dispose();
     gridGeo.dispose();
     gridMat.dispose();
     trackGeo.dispose();

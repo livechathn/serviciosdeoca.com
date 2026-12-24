@@ -214,11 +214,14 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
       updateProjectionMatrix() {}
     },
     PlaneGeometry: DummyGeo,
+    BoxGeometry: DummyGeo,
     BufferGeometry: DummyGeo,
     BufferAttribute: class {},
     InstancedBufferAttribute: class {},
     Float32BufferAttribute: class {},
     ShaderMaterial: class { dispose() {} },
+    MeshBasicMaterial: class { dispose() {} },
+    Mesh: class { constructor() { this.position = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
     PointsMaterial: class { dispose() {} },
     Points: class {},
     LineBasicMaterial: class { dispose() {} },
@@ -519,10 +522,10 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje
   assert.match(arisSrc, /camera\.bottom\s*=\s*-halfHBase\s*-\s*shiftY/);
 });
 
-test('ARIA 9 s: pliegue sin glitch, cierre <2 px y todas las esquinas <=0.97 en 9 s', async () => {
+test('ARIA 9 s: pliegue sin glitch, frontón cerrado, alero asentado, cierre <2 px y esquinas <=0.97', async () => {
   const { evaluarEstadoAria, construirEscenaAria, ARIA_DURACION, ARIA_TOTAL_GLIFOS } = await import('../docs/assets/oca-escenas/aria.js');
   assert.equal(ARIA_DURACION, 9);
-  assert.equal(ARIA_TOTAL_GLIFOS, 160);
+  assert.equal(ARIA_TOTAL_GLIFOS, 172);
 
   assert.equal(evaluarEstadoAria(0.5).fase, 'respira');
   const sPliegue = evaluarEstadoAria(2.7);
@@ -551,10 +554,13 @@ test('ARIA 9 s: pliegue sin glitch, cierre <2 px y todas las esquinas <=0.97 en 
       },
       OrthographicCamera: class { constructor() { this.position = { set() {} }; } lookAt() {} updateProjectionMatrix() {} },
       PlaneGeometry: DummyGeoA,
+      BoxGeometry: DummyGeoA,
       BufferGeometry: DummyGeoA,
       InstancedBufferAttribute: class {},
       Float32BufferAttribute: class {},
       ShaderMaterial: class { dispose() {} },
+      MeshBasicMaterial: class { dispose() {} },
+      Mesh: class { constructor() { this.position = { set() {} }; this.scale = { setScalar() {}, set() {} }; this.visible = false; } },
       PointsMaterial: class { dispose() {} },
       Points: class {},
       LineBasicMaterial: class { dispose() {} },
