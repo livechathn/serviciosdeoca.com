@@ -222,7 +222,8 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
     PointsMaterial: class { dispose() {} },
     Points: class {},
     LineBasicMaterial: class { dispose() {} },
-    Line: class { constructor() { this.visible = true; } },
+    LineSegments: class {},
+    Line: class { constructor() { this.visible = true; this.rotation = { set() {} }; } },
     Vector3: class {
       constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
       set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
@@ -253,6 +254,7 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
     },
     CanvasTexture: class { dispose() {} },
     LinearFilter: 1,
+    LinearMipmapLinearFilter: 2,
     NormalBlending: 1,
     DoubleSide: 2,
     InstancedMesh: class {
@@ -261,7 +263,10 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
       dispose() { meshDisposes++; }
     },
     WebGLRenderer: class {
-      constructor() { this.domElement = glCanvas; }
+      constructor() {
+        this.domElement = glCanvas;
+        this.capabilities = { getMaxAnisotropy: () => 8 };
+      }
       setPixelRatio() {}
       setSize() {}
       render() { renders++; }
@@ -331,10 +336,10 @@ test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfc
   assert.match(presJs, /pageshow/);
 });
 
-test('ARIS 12 s: conservación de glifos, 4 casas contables, aplanado de techos, encaje medio hexágono y ascenso de λ', async () => {
+test('ARIS 12 s: conservación de glifos, 4 casas contables, glitch vivo, encaje medio hexágono y cierre <2 px', async () => {
   const { evaluarEstadoAris, ARIS_DURACION, ARIS_TOTAL_GLIFOS } = await import('../docs/assets/oca-escenas/aris.js');
   assert.equal(ARIS_DURACION, 12);
-  assert.equal(ARIS_TOTAL_GLIFOS, 290);
+  assert.equal(ARIS_TOTAL_GLIFOS, 320);
 
   const s0 = evaluarEstadoAris(0.5);
   assert.equal(s0.fase, 'respira');
@@ -345,11 +350,16 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, aplanado de techos,
   assert.equal(sDesf.fase, 'desfase_casas');
   assert.ok(sDesf.casasProg[1] > sDesf.casasProg[4], 'las franjas deben salir a destiempo');
 
-  const sContar = evaluarEstadoAris(3.5);
-  assert.equal(sContar.fase, 'contar_casas');
+  // 2.8 s vs 3.5 s deben diferir por el glitch espacial de las casas
+  const s28 = evaluarEstadoAris(2.8);
+  const s35 = evaluarEstadoAris(3.5);
+  assert.equal(s35.fase, 'contar_casas');
+  assert.notDeepEqual(s28.tironLateral, s35.tironLateral, '2.8 s y 3.5 s deben mostrar desfase vivo');
   for (const f of [1, 2, 3, 4]) {
-    assert.ok(sContar.techoPitched[f] > 0.95, `casa ${f} debe tener techo a dos aguas en 3.5 s`);
+    assert.ok(s35.techoPitched[f] > 0.95, `casa ${f} debe tener techo a dos aguas en 3.5 s`);
+    assert.ok(s35.puertaCasa[f] > 0.95, `casa ${f} debe mostrar puerta en 3.5 s`);
   }
+  assert.equal(s35.techoPitched[0], 0, 'el núcleo central no debe tener techo (solo 4 casas)');
 
   const sMedioHex = evaluarEstadoAris(5.55);
   assert.equal(sMedioHex.fase, 'apilado_encaje');
@@ -375,7 +385,7 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, aplanado de techos,
   assert.equal(sRegreso.fase, 'regreso');
   assert.ok(sRegreso.hexMix > 0.95, 'al cerrar el ciclo de 12 s regresa al ser hexagonal');
 
-  // Continuidad real 12 -> 0 en las 290 celdas (sin salto al cerrar ciclo ni al toque)
+  // Continuidad real 12 -> 0 en las 320 celdas: proyectado a 300×240, ningún glifo se mueve > 2 px
   const { construirEscenaAris } = await import('../docs/assets/oca-escenas/aris.js');
   const posPorCuadro = (t) => {
     const coords = new Array(ARIS_TOTAL_GLIFOS);
@@ -388,7 +398,10 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, aplanado de techos,
     }
     const mockT = {
       Scene: class { add() {} },
-      Group: class { add() {} },
+      Group: class {
+        constructor() { this.position = { set() {} }; this.rotation = { y: 0 }; this.scale = { setScalar() {} }; this.visible = true; }
+        add() {}
+      },
       OrthographicCamera: class { constructor() { this.position = { set() {} }; } lookAt() {} updateProjectionMatrix() {} },
       PlaneGeometry: DummyGeo2,
       BufferGeometry: DummyGeo2,
@@ -399,7 +412,8 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, aplanado de techos,
       PointsMaterial: class { dispose() {} },
       Points: class {},
       LineBasicMaterial: class { dispose() {} },
-      Line: class { constructor() { this.visible = true; } },
+      LineSegments: class {},
+      Line: class { constructor() { this.visible = true; this.rotation = { set() {} }; } },
       Vector3: class {
         constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
         set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
@@ -434,12 +448,14 @@ test('ARIS 12 s: conservación de glifos, 4 casas contables, aplanado de techos,
   };
 
   const dt = 1 / 30;
-  const pPrev = posPorCuadro(ARIS_DURACION - 2 * dt);
   const pLast = posPorCuadro(ARIS_DURACION - dt);
   const pZero = posPorCuadro(0);
-  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  const maxStepPrev = Math.max(...pLast.map((p, i) => dist(p, pPrev[i])));
-  const maxStepWrap = Math.max(...pZero.map((p, i) => dist(p, pLast[i])));
-  assert.ok(maxStepWrap < 0.05, `Salto máximo 12->0 demasiado grande: ${maxStepWrap}`);
-  assert.ok(maxStepWrap <= maxStepPrev * 2.5 + 0.01, `Cierre 12->0 (${maxStepWrap}) desproporcionado frente al cuadro previo (${maxStepPrev})`);
+  const pExact12 = posPorCuadro(ARIS_DURACION);
+  // Escala en píxeles para viewport 300×240 con halfHBase = 2.32 -> 240 / (2 * 2.32) ≈ 51.72 px/unidad
+  const pxPerUnit = 240 / (2 * 2.32);
+  const distPx = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * pxPerUnit;
+  const maxExact = Math.max(...pZero.map((p, i) => distPx(p, pExact12[i])));
+  const maxWrapPx = Math.max(...pZero.map((p, i) => distPx(p, pLast[i])));
+  assert.ok(maxExact < 1e-6, `t=12 debe ser idéntico a t=0 (diff=${maxExact})`);
+  assert.ok(maxWrapPx < 2.0, `Ningún glifo debe moverse > 2 px entre el último cuadro y el primero (max=${maxWrapPx.toFixed(3)} px)`);
 });

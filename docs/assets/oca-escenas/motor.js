@@ -24,10 +24,10 @@ function estaPausado() {
   return document.documentElement.hasAttribute('data-oca-paused');
 }
 
-function crearAtlasGlifos(THREE) {
+function crearAtlasGlifos(THREE, renderer) {
   const cols = 4;
   const rows = 4;
-  const cell = 64;
+  const cell = 128;
   const c = document.createElement('canvas');
   c.width = cols * cell;
   c.height = rows * cell;
@@ -36,7 +36,7 @@ function crearAtlasGlifos(THREE) {
 
   ctx.clearRect(0, 0, c.width, c.height);
   ctx.fillStyle = '#ffffff';
-  ctx.font = '600 44px "Oca Mono", PresenceMono, ui-monospace, Menlo, monospace';
+  ctx.font = '700 88px "Oca Mono", PresenceMono, ui-monospace, Menlo, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
@@ -47,9 +47,12 @@ function crearAtlasGlifos(THREE) {
   }
 
   const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter ?? THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
+  if (renderer?.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function') {
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  }
   tex.needsUpdate = true;
   return tex;
 }
@@ -78,13 +81,15 @@ export async function iniciarMotorEscenas(opts = {}) {
     return null;
   }
 
-  const atlas = crearAtlasGlifos(THREE);
+  const atlas = crearAtlasGlifos(THREE, renderer);
   if (!atlas) {
     renderer.dispose();
     return null;
   }
 
   const compacto = esMovil();
+  let dprCap = 2;
+  let slowFrames = 0;
   const canvas = renderer.domElement;
   canvas.className = 'oca-scene-canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -144,7 +149,7 @@ export async function iniciarMotorEscenas(opts = {}) {
     const rect = activeStage.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, esMovil() ? 1 : 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     const inst = instancias[activeStage.dataset.ocaScene];
@@ -187,7 +192,19 @@ export async function iniciarMotorEscenas(opts = {}) {
     const inst = instancias[activeStage.dataset.ocaScene];
     const dur = inst?.duracion || ARIS_DURACION;
 
-    if (prev !== null) elapsed += Math.min(now - prev, 100) / 1000;
+    if (prev !== null) {
+      const dtMs = now - prev;
+      elapsed += Math.min(dtMs, 100) / 1000;
+      if (dprCap > 1.5 && dtMs > 30) {
+        slowFrames += 1;
+        if (slowFrames >= 12) {
+          dprCap = 1.5;
+          resizeActive();
+        }
+      } else {
+        slowFrames = 0;
+      }
+    }
     prev = now;
 
     if (cicloUnicoActivo && elapsed >= dur) {
