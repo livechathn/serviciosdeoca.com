@@ -512,7 +512,7 @@ export function construirEscenaAria(THREE, atlas, compacto) {
       const arcOut = Math.sin(pFold * Math.PI) * 0.22;
       let px = sx + (c.lx - sx) * pFold + vNormal.x * arcOut;
       let py = sy + (c.ly - sy) * pFold;
-      let pz = sz + (c.lz - sz) * pFold + vNormal.z * arcOut;
+      let pz = sz + (c.lz - sz) * pFold + vNormal.z * arcOut + (c.isLambda ? 0.035 * pFold : 0);
 
       if (c.isLambda && !st.enRegreso && st.recorridoProg > 0.001 && st.recorridoProg < 0.999) {
         const [tx, ty, tz] = puntoEnCircuito(st.recorridoProg);
