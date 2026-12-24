@@ -92,5 +92,7 @@
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync();}).observe(canvas);
   document.addEventListener('visibilitychange',sync);document.addEventListener('oca-motion-change',sync);motion.addEventListener('change',sync);
+  window.addEventListener('pagehide',()=>{cancelAnimationFrame(raf);raf=0;previous=null;});
+  window.addEventListener('pageshow',e=>{if(e&&e.persisted){resize();sync();}});
   if(document.fonts)document.fonts.ready.then(()=>{buildAtlas();draw(elapsed);});
 })();

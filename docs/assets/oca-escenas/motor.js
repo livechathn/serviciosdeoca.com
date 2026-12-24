@@ -250,6 +250,7 @@ function construirEscenaAris(THREE, atlas, compacto) {
   }
 
   function dispose() {
+    mesh.dispose();
     geo.dispose();
     mat.dispose();
     railGeo.dispose();
@@ -447,6 +448,7 @@ function construirEscenaFriday(THREE, atlas, compacto) {
   }
 
   function dispose() {
+    mesh.dispose();
     geo.dispose();
     mat.dispose();
     mainFrameGeo.dispose();
@@ -458,33 +460,35 @@ function construirEscenaFriday(THREE, atlas, compacto) {
   return { scene, camera, update, resize, dispose };
 }
 
-async function iniciarMotorEscenas() {
+export async function iniciarMotorEscenas(opts = {}) {
   const stages = [...document.querySelectorAll('[data-oca-scene]')];
-  if (stages.length === 0) return;
+  if (stages.length === 0) return null;
 
   // Condicionar la carga dinámica de Three.js: si no hay WebGL, queda el respaldo quieto HTML/CSS
-  const probe = document.createElement('canvas');
-  const tieneWebGL = Boolean(probe.getContext('webgl2') || probe.getContext('webgl'));
-  if (!tieneWebGL) return;
+  if (!opts.threeModule) {
+    const probe = document.createElement('canvas');
+    const tieneWebGL = Boolean(probe.getContext('webgl2') || probe.getContext('webgl'));
+    if (!tieneWebGL) return null;
+  }
 
   let THREE;
   try {
-    THREE = await import('../vendor/three-0.160.1.module.mjs');
+    THREE = opts.threeModule || (await import('../vendor/three-0.160.1.module.mjs'));
   } catch {
-    return;
+    return null;
   }
 
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' });
   } catch {
-    return;
+    return null;
   }
 
   const atlas = crearAtlasGlifos(THREE);
   if (!atlas) {
     renderer.dispose();
-    return;
+    return null;
   }
 
   const compacto = esMovil();
@@ -503,9 +507,24 @@ async function iniciarMotorEscenas() {
   let elapsed = 0;
   let prev = null;
   let lastDraw = -Infinity;
+  let contextLost = false;
+  let suspendido = false;
+  let destruido = false;
+
+  function cancelarRaf() {
+    if (raf) {
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    prev = null;
+  }
+
+  function limpiarMarcasReady() {
+    stages.forEach((st) => st.removeAttribute('data-scene-ready'));
+  }
 
   function renderOne(t) {
-    if (!activeStage) return;
+    if (!activeStage || contextLost || destruido) return;
     const key = activeStage.dataset.ocaScene;
     const inst = instancias[key];
     if (!inst) return;
@@ -517,7 +536,7 @@ async function iniciarMotorEscenas() {
   }
 
   function resizeActive() {
-    if (!activeStage) return;
+    if (!activeStage || contextLost || destruido) return;
     const rect = activeStage.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
@@ -526,7 +545,7 @@ async function iniciarMotorEscenas() {
     renderer.setSize(w, h, false);
     const inst = instancias[activeStage.dataset.ocaScene];
     if (inst) inst.resize(w, h);
-    renderOne(elapsed);
+    renderOne(esReducido() ? 0 : elapsed);
   }
 
   function mountTo(stage) {
@@ -535,13 +554,14 @@ async function iniciarMotorEscenas() {
     activeStage = stage;
     if (activeStage) {
       activeStage.appendChild(canvas);
-      resizeActive();
+      if (!contextLost) resizeActive();
     } else if (canvas.parentNode) {
       canvas.parentNode.removeChild(canvas);
     }
   }
 
   function pickMostVisible() {
+    if (destruido) return;
     let bestStage = null;
     let bestRatio = 0;
     for (const [st, r] of ratios.entries()) {
@@ -556,7 +576,7 @@ async function iniciarMotorEscenas() {
 
   function tick(now) {
     raf = 0;
-    if (!activeStage || document.hidden || esReducido() || estaPausado()) return;
+    if (!activeStage || contextLost || suspendido || destruido || document.hidden || esReducido() || estaPausado()) return;
     if (prev !== null) elapsed += Math.min(now - prev, 100) / 1000;
     prev = now;
     const minDelta = 1000 / (esMovil() ? 30 : 60) - 1;
@@ -568,17 +588,30 @@ async function iniciarMotorEscenas() {
   }
 
   function syncLoop() {
-    if (raf) {
-      window.cancelAnimationFrame(raf);
-      raf = 0;
-    }
-    prev = null;
-    if (!activeStage || document.hidden) return;
+    cancelarRaf();
+    if (!activeStage || contextLost || suspendido || destruido || document.hidden) return;
     if (esReducido() || estaPausado()) {
       renderOne(esReducido() ? 0 : elapsed);
       return;
     }
     raf = window.requestAnimationFrame(tick);
+  }
+
+  function onContextLost(event) {
+    if (event && typeof event.preventDefault === 'function') event.preventDefault();
+    contextLost = true;
+    cancelarRaf();
+    limpiarMarcasReady();
+  }
+
+  function onContextRestored() {
+    if (destruido) return;
+    contextLost = false;
+    atlas.needsUpdate = true;
+    if (!suspendido) {
+      resizeActive();
+      syncLoop();
+    }
   }
 
   const io = new IntersectionObserver(
@@ -594,25 +627,61 @@ async function iniciarMotorEscenas() {
   stages.forEach((st) => ro.observe(st));
 
   const reducedMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  canvas.addEventListener('webglcontextlost', onContextLost);
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
   document.addEventListener('visibilitychange', syncLoop);
   document.addEventListener('oca-motion-change', syncLoop);
   reducedMq.addEventListener('change', syncLoop);
 
-  window.addEventListener('pagehide', () => {
-    if (raf) window.cancelAnimationFrame(raf);
+  function destruir() {
+    if (destruido) return;
+    destruido = true;
+    cancelarRaf();
+    limpiarMarcasReady();
     io.disconnect();
     ro.disconnect();
+    canvas.removeEventListener('webglcontextlost', onContextLost);
+    canvas.removeEventListener('webglcontextrestored', onContextRestored);
     document.removeEventListener('visibilitychange', syncLoop);
     document.removeEventListener('oca-motion-change', syncLoop);
     reducedMq.removeEventListener('change', syncLoop);
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('pageshow', onPageShow);
     Object.values(instancias).forEach((inst) => inst.dispose());
     atlas.dispose();
     renderer.dispose();
-  });
+  }
+
+  function onPageHide(event) {
+    if (event && event.persisted) {
+      suspendido = true;
+      cancelarRaf();
+      return;
+    }
+    destruir();
+  }
+
+  function onPageShow(event) {
+    if (destruido) return;
+    if (event && event.persisted) {
+      suspendido = false;
+      if (!contextLost) {
+        resizeActive();
+        syncLoop();
+      }
+    }
+  }
+
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
+
+  return { canvas, renderer, instancias, destruir };
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', iniciarMotorEscenas, { once: true });
-} else {
-  iniciarMotorEscenas();
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => iniciarMotorEscenas(), { once: true });
+  } else {
+    iniciarMotorEscenas();
+  }
 }

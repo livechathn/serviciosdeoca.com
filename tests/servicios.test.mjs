@@ -95,3 +95,209 @@ test('login restaura el ser flotante con presence.js sin tocar CSP ni lógica de
   const lpJs = load('assets/observatory-v03/login-presence.js');
   assert.doesNotMatch(lpJs, /\bfetch\s*\(|XMLHttpRequest|SiteSession|ObservatoryConfig/);
 });
+
+test('motor.js recupera pérdida de WebGL (incluso en pausa), soporta Atrás/bfcache y llama mesh.dispose()', async () => {
+  const { iniciarMotorEscenas } = await import('../docs/assets/oca-escenas/motor.js');
+
+  const listeners = { win: new Map(), doc: new Map(), canvas: new Map() };
+  const addL = (map, ev, fn) => {
+    if (!map.has(ev)) map.set(ev, new Set());
+    map.get(ev).add(fn);
+  };
+  const remL = (map, ev, fn) => map.get(ev)?.delete(fn);
+  const emitL = (map, ev, payload) => {
+    for (const fn of [...(map.get(ev) || [])]) fn(payload);
+  };
+
+  let paused = false;
+  let rafId = 0;
+  let activeRaf = 0;
+  let renders = 0;
+  let meshDisposes = 0;
+  let rendererDisposes = 0;
+  let ioDisconnected = false;
+  let roDisconnected = false;
+  let ioCb = null;
+  let roCb = null;
+
+  const makeEl = (sceneName) => ({
+    dataset: sceneName ? { ocaScene: sceneName } : {},
+    parentNode: null,
+    children: [],
+    className: '',
+    setAttribute() {},
+    removeAttribute(k) {
+      if (k === 'data-scene-ready') delete this.dataset.sceneReady;
+    },
+    appendChild(ch) {
+      ch.parentNode = this;
+      this.children.push(ch);
+    },
+    removeChild(ch) {
+      ch.parentNode = null;
+      this.children = this.children.filter((c) => c !== ch);
+    },
+    getBoundingClientRect: () => ({ width: 800, height: 480 }),
+    addEventListener: (ev, fn) => addL(listeners.canvas, ev, fn),
+    removeEventListener: (ev, fn) => remL(listeners.canvas, ev, fn),
+    getContext: () => ({ clearRect() {}, fillText() {}, fillStyle: '', font: '', textAlign: '', textBaseline: '' }),
+  });
+
+  const stageAris = makeEl('aris');
+  const stageFriday = makeEl('friday');
+  const glCanvas = makeEl(null);
+
+  const prev = {
+    window: globalThis.window,
+    document: globalThis.document,
+    IntersectionObserver: globalThis.IntersectionObserver,
+    ResizeObserver: globalThis.ResizeObserver,
+  };
+
+  globalThis.window = {
+    devicePixelRatio: 1,
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    requestAnimationFrame: () => {
+      activeRaf++;
+      return ++rafId;
+    },
+    cancelAnimationFrame: () => {
+      activeRaf = Math.max(0, activeRaf - 1);
+    },
+    addEventListener: (ev, fn) => addL(listeners.win, ev, fn),
+    removeEventListener: (ev, fn) => remL(listeners.win, ev, fn),
+  };
+  globalThis.document = {
+    hidden: false,
+    documentElement: { hasAttribute: (a) => a === 'data-oca-paused' && paused },
+    querySelectorAll: () => [stageAris, stageFriday],
+    createElement: () => makeEl(null),
+    addEventListener: (ev, fn) => addL(listeners.doc, ev, fn),
+    removeEventListener: (ev, fn) => remL(listeners.doc, ev, fn),
+  };
+  globalThis.IntersectionObserver = class {
+    constructor(cb) { ioCb = cb; }
+    observe() {}
+    disconnect() { ioDisconnected = true; }
+  };
+  globalThis.ResizeObserver = class {
+    constructor(cb) { roCb = cb; }
+    observe() {}
+    disconnect() { roDisconnected = true; }
+  };
+
+  class DummyGeo {
+    setAttribute() {}
+    setFromPoints() { return this; }
+    getAttribute() { return { setX() {}, setXYZ() {}, needsUpdate: false }; }
+    dispose() {}
+  }
+  const mockTHREE = {
+    Scene: class { add() {} },
+    Group: class {
+      constructor() { this.position = { set() {}, x: 0, y: 0 }; this.rotation = { y: 0 }; this.scale = { setScalar() {} }; }
+      add() {}
+    },
+    PerspectiveCamera: class {
+      constructor() { this.position = { set() {}, z: 0 }; }
+      lookAt() {}
+      updateProjectionMatrix() {}
+    },
+    FogExp2: class {},
+    PlaneGeometry: DummyGeo,
+    BufferGeometry: DummyGeo,
+    InstancedBufferAttribute: class {},
+    Float32BufferAttribute: class {},
+    ShaderMaterial: class { dispose() {} },
+    LineBasicMaterial: class { dispose() {} },
+    LineSegments: class {},
+    Line: class { constructor() { this.position = { set() {}, x: 0 }; this.rotation = { z: 0 }; this.scale = { setScalar() {} }; } },
+    Vector3: class {},
+    Color: class {
+      constructor() { this.r = 1; this.g = 1; this.b = 1; }
+      copy() { return this; }
+      lerp() { return this; }
+    },
+    Object3D: class {
+      constructor() { this.position = { set() {} }; this.rotation = { set() {} }; this.scale = { setScalar() {} }; this.matrix = {}; }
+      updateMatrix() {}
+    },
+    CanvasTexture: class { dispose() {} },
+    LinearFilter: 1,
+    AdditiveBlending: 2,
+    InstancedMesh: class {
+      constructor() { this.instanceMatrix = { needsUpdate: false }; }
+      setMatrixAt() {}
+      dispose() { meshDisposes++; }
+    },
+    WebGLRenderer: class {
+      constructor() { this.domElement = glCanvas; }
+      setPixelRatio() {}
+      setSize() {}
+      render() { renders++; }
+      dispose() { rendererDisposes++; }
+    },
+  };
+
+  try {
+    const ctrl = await iniciarMotorEscenas({ threeModule: mockTHREE });
+    assert.ok(ctrl);
+    ioCb([{ target: stageFriday, isIntersecting: true, intersectionRatio: 0.8 }]);
+    assert.equal(stageFriday.dataset.sceneReady, 'true');
+    assert.ok(renders >= 1);
+
+    // 1) Pérdida de contexto tras montar: quita sceneReady, previene default y bloquea render en resize
+    let prevented = false;
+    emitL(listeners.canvas, 'webglcontextlost', { preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(stageFriday.dataset.sceneReady, undefined);
+    const rendersBeforeResize = renders;
+    roCb();
+    assert.equal(renders, rendersBeforeResize, 'resize no debe renderizar con contexto perdido');
+    assert.equal(stageFriday.dataset.sceneReady, undefined);
+
+    // Restauración en pausa («Pausar animación»): repinta un cuadro, oculta respaldo y NO arranca RAF
+    paused = true;
+    activeRaf = 0;
+    emitL(listeners.canvas, 'webglcontextrestored');
+    assert.ok(renders > rendersBeforeResize, 'webglcontextrestored debe repintar incluso en pausa');
+    assert.equal(stageFriday.dataset.sceneReady, 'true');
+    assert.equal(activeRaf, 0, 'en pausa no debe arrancar bucle RAF tras restaurar');
+
+    // 2) Ida y vuelta con Atrás (bfcache: pagehide persisted=true -> pageshow persisted=true)
+    paused = false;
+    emitL(listeners.doc, 'oca-motion-change');
+    assert.equal(activeRaf, 1);
+    emitL(listeners.win, 'pagehide', { persisted: true });
+    assert.equal(activeRaf, 0);
+    assert.equal(meshDisposes, 0, 'pagehide persisted no debe destruir escenas');
+    assert.equal(rendererDisposes, 0);
+    assert.equal(ioDisconnected, false);
+    assert.equal(roDisconnected, false);
+
+    const rendersBeforeReturn = renders;
+    emitL(listeners.win, 'pageshow', { persisted: true });
+    assert.ok(renders > rendersBeforeReturn, 'pageshow persisted debe repintar');
+    assert.equal(activeRaf, 1, 'pageshow persisted debe reanudar bucle si no está pausado');
+
+    // 3) Salida definitiva (persisted=false): libera InstancedMesh de ambas escenas y renderer
+    emitL(listeners.win, 'pagehide', { persisted: false });
+    assert.equal(meshDisposes, 2, 'debe llamar mesh.dispose() en ARIS y FRIDAY');
+    assert.equal(rendererDisposes, 1);
+    assert.equal(ioDisconnected, true);
+    assert.equal(roDisconnected, true);
+  } finally {
+    globalThis.window = prev.window;
+    globalThis.document = prev.document;
+    globalThis.IntersectionObserver = prev.IntersectionObserver;
+    globalThis.ResizeObserver = prev.ResizeObserver;
+  }
+
+  // Verificar bfcache en login-presence.js y presence.js
+  const lpJs = load('assets/observatory-v03/login-presence.js');
+  const presJs = load('assets/aria-showcase/presence.js');
+  assert.match(lpJs, /event\s*&&\s*event\.persisted/);
+  assert.match(lpJs, /pageshow/);
+  assert.match(presJs, /pagehide/);
+  assert.match(presJs, /pageshow/);
+});

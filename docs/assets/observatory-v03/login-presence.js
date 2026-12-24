@@ -67,14 +67,32 @@
   });
 
   const observer = new MutationObserver(syncFromDom);
-  if (otpFields) observer.observe(otpFields, { attributes: true, attributeFilter: ['hidden'] });
-  if (submit) observer.observe(submit, { attributes: true, attributeFilter: ['disabled'] });
-  if (status) observer.observe(status, { childList: true, characterData: true, subtree: true });
+  const conectarObserver = () => {
+    observer.disconnect();
+    if (otpFields) observer.observe(otpFields, { attributes: true, attributeFilter: ['hidden'] });
+    if (submit) observer.observe(submit, { attributes: true, attributeFilter: ['disabled'] });
+    if (status) observer.observe(status, { childList: true, characterData: true, subtree: true });
+  };
+  conectarObserver();
 
-  window.addEventListener('pagehide', () => {
+  const onPageHide = (event) => {
     clearTimeout(idleTimer);
     observer.disconnect();
-  });
+    if (!event || !event.persisted) {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+    }
+  };
+
+  const onPageShow = (event) => {
+    if (event && event.persisted) {
+      conectarObserver();
+      syncFromDom();
+    }
+  };
+
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
 
   host.dataset.presenceState = 'waiting';
 })();
