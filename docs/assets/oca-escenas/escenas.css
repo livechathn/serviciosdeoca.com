@@ -51,7 +51,7 @@
 }
 
 .oca-scene-stage[data-scene-ready="true"] .oca-scene-fallback {
-  opacity: 0.14;
+  display: none;
 }
 
 /* Respaldo ARIS: presencia circular + tres carriles ordenados de símbolos */
@@ -145,6 +145,48 @@
   text-shadow: 0 0 8px rgba(225, 36, 86, 0.75);
 }
 
+@media (max-width: 700px) {
+  .mvp-news-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+
+  .mvp-news-art {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 220px;
+    flex: none;
+  }
+
+  .mvp-news-art::after {
+    display: none;
+  }
+
+  .oca-restored .mvp-news-copy {
+    width: 100%;
+    padding: 24px 22px 28px;
+    background: #100e16;
+  }
+
+  .friday-fallback-skyline {
+    justify-content: center;
+    align-items: flex-end;
+    padding: 16px 16px 0;
+  }
+
+  .friday-tower-main {
+    min-height: 86%;
+  }
+
+  .friday-tower-side {
+    min-height: 62%;
+  }
+}
+
 @media (max-width: 760px) {
   .oca-scene-stage {
     min-height: 240px;
@@ -165,19 +207,5 @@
     width: 72px;
     height: 72px;
     font-size: 22px;
-  }
-
-  .friday-fallback-skyline {
-    justify-content: center;
-    align-items: flex-start;
-    padding: 20px 16px 0;
-  }
-
-  .friday-tower-main {
-    min-height: 46%;
-  }
-
-  .friday-tower-side {
-    min-height: 32%;
   }
 }

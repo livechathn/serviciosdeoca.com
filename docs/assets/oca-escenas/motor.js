@@ -263,37 +263,37 @@ function construirEscenaAris(THREE, atlas, compacto) {
 
 function construirEscenaFriday(THREE, atlas, compacto) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x09070d, 0.055);
 
   const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 80);
-  camera.position.set(0.4, 1.4, compacto ? 12.2 : 11.2);
-  camera.lookAt(compacto ? 0.0 : 1.6, 0.6, 0);
+  camera.position.set(0, 0.45, 11.4);
+  camera.lookAt(0, 0.15, 0);
 
   const root = new THREE.Group();
   scene.add(root);
 
-  // Tres torres escalonadas de glifos (central protagonista + dos alas)
+  // Tres torres escalonadas centradas en el grupo (span ~[-2.5, +2.5])
   const specs = [
-    { cx: 1.8, cz: 0.0, floors: compacto ? 11 : 14, cols: 6, depth: 3, baseY: -3.2 },
-    { cx: -0.35, cz: -0.8, floors: compacto ? 8 : 10, cols: 4, depth: 2, baseY: -3.2 },
-    { cx: 3.9, cz: -0.7, floors: compacto ? 9 : 11, cols: 4, depth: 2, baseY: -3.2 },
+    { cx: 0.0, cz: 0.15, floors: compacto ? 11 : 13, cols: 5, depth: 2, baseY: -2.85, main: true },
+    { cx: -1.85, cz: -0.45, floors: compacto ? 8 : 9, cols: 4, depth: 2, baseY: -2.85, main: false },
+    { cx: 1.85, cz: -0.4, floors: compacto ? 8 : 10, cols: 4, depth: 2, baseY: -2.85, main: false },
   ];
 
   const windows = [];
-  const frameVerts = [];
-  const stepX = 0.42;
-  const stepY = 0.44;
-  const stepZ = 0.46;
+  const mainFrameVerts = [];
+  const sideFrameVerts = [];
+  const stepX = 0.36;
+  const stepY = 0.43;
+  const stepZ = 0.42;
 
   for (const sp of specs) {
     const halfW = ((sp.cols - 1) * stepX) / 2;
     const topY = sp.baseY + sp.floors * stepY;
 
-    // Aristas estructurales de la torre (mullions finos)
     const x0 = sp.cx - halfW - 0.24;
     const x1 = sp.cx + halfW + 0.24;
     const z0 = sp.cz + 0.2;
     const z1 = sp.cz - (sp.depth - 1) * stepZ - 0.24;
+    const targetVerts = sp.main ? mainFrameVerts : sideFrameVerts;
     const corners = [
       [x0, sp.baseY, z0, x0, topY, z0],
       [x1, sp.baseY, z0, x1, topY, z0],
@@ -303,10 +303,16 @@ function construirEscenaFriday(THREE, atlas, compacto) {
       [x1, topY, z0, x1, topY, z1],
       [x1, topY, z1, x0, topY, z1],
       [x0, topY, z1, x0, topY, z0],
+      [x0, sp.baseY, z0, x1, sp.baseY, z0],
     ];
-    for (const seg of corners) frameVerts.push(...seg);
+    for (const seg of corners) targetVerts.push(...seg);
 
-    // Ventanas frontales y laterales
+    // Bandas horizontales cada 3 pisos para lectura arquitectónica clara
+    for (let fl = 3; fl < sp.floors; fl += 3) {
+      const fy = sp.baseY + fl * stepY;
+      targetVerts.push(x0, fy, z0, x1, fy, z0);
+    }
+
     for (let fl = 0; fl < sp.floors; fl++) {
       const y = sp.baseY + (fl + 0.5) * stepY;
       for (let c = 0; c < sp.cols; c++) {
@@ -314,25 +320,28 @@ function construirEscenaFriday(THREE, atlas, compacto) {
         windows.push({
           x,
           y,
-          z: z0,
+          z: z0 + 0.02,
           rotY: 0,
           floor: fl,
+          floors: sp.floors,
           col: c,
-          seed: fl * 13.7 + c * 7.3 + sp.cx * 5.1,
-          isConduit: c === Math.floor(sp.cols / 2),
+          seed: fl * 13.7 + c * 7.3 + (sp.cx + 3) * 5.1,
+          isRose: (fl + c * 2) % 3 === 0,
+          isConduit: sp.main && c === Math.floor(sp.cols / 2),
         });
       }
-      // Fachada lateral izquierda visible al orbitar
       for (let d = 0; d < sp.depth; d++) {
         const z = z0 - 0.26 - d * stepZ;
         windows.push({
-          x: x0,
+          x: x0 - 0.02,
           y,
           z,
           rotY: -Math.PI / 2,
           floor: fl,
+          floors: sp.floors,
           col: d,
-          seed: fl * 11.1 + d * 19.3 + sp.cx * 3.7,
+          seed: fl * 11.1 + d * 19.3 + (sp.cx + 3) * 3.7,
+          isRose: (fl + d) % 3 === 0,
           isConduit: false,
         });
       }
@@ -340,14 +349,14 @@ function construirEscenaFriday(THREE, atlas, compacto) {
   }
 
   const total = windows.length;
-  const geo = new THREE.PlaneGeometry(0.29, 0.29);
+  const geo = new THREE.PlaneGeometry(0.35, 0.35);
   const glyphs = new Float32Array(total);
   const colors = new Float32Array(total * 3);
   const alphas = new Float32Array(total);
 
   for (let i = 0; i < total; i++) {
     glyphs[i] = (i * 3 + 15) % GLYPHS.length;
-    alphas[i] = 0.2;
+    alphas[i] = 0.5;
   }
 
   geo.setAttribute('aGlyph', new THREE.InstancedBufferAttribute(glyphs, 1));
@@ -359,53 +368,64 @@ function construirEscenaFriday(THREE, atlas, compacto) {
   mesh.frustumCulled = false;
   root.add(mesh);
 
-  const frameGeo = new THREE.BufferGeometry();
-  frameGeo.setAttribute('position', new THREE.Float32BufferAttribute(frameVerts, 3));
-  const frameMat = new THREE.LineBasicMaterial({ color: 0xe12456, transparent: true, opacity: 0.24 });
-  const frameLines = new THREE.LineSegments(frameGeo, frameMat);
-  root.add(frameLines);
+  const mainFrameGeo = new THREE.BufferGeometry();
+  mainFrameGeo.setAttribute('position', new THREE.Float32BufferAttribute(mainFrameVerts, 3));
+  const mainFrameMat = new THREE.LineBasicMaterial({ color: 0xf5c469, transparent: true, opacity: 0.62 });
+  root.add(new THREE.LineSegments(mainFrameGeo, mainFrameMat));
 
-  const colDim = new THREE.Color('#4c385a');
-  const colAmber = new THREE.Color('#f5c469');
-  const colCrimson = new THREE.Color('#e12456');
-  const colCyan = new THREE.Color('#6fd3e8');
+  const sideFrameGeo = new THREE.BufferGeometry();
+  sideFrameGeo.setAttribute('position', new THREE.Float32BufferAttribute(sideFrameVerts, 3));
+  const sideFrameMat = new THREE.LineBasicMaterial({ color: 0xff527e, transparent: true, opacity: 0.52 });
+  root.add(new THREE.LineSegments(sideFrameGeo, sideFrameMat));
+
+  const colDim = new THREE.Color('#6a4f80');
+  const colGold = new THREE.Color('#ffd075');
+  const colRose = new THREE.Color('#ff4f82');
+  const colCyan = new THREE.Color('#80e8ff');
   const tmpColor = new THREE.Color();
   const dummy = new THREE.Object3D();
 
   const colorAttr = geo.getAttribute('aColor');
   const alphaAttr = geo.getAttribute('aAlpha');
 
+  let esFranjaMovil = compacto;
+
   function update(t) {
-    // Giro arquitectónico muy suave
-    root.rotation.y = -0.26 + Math.sin(t * 0.22) * 0.14;
-    root.position.x = compacto ? -1.4 : 0.6;
-    root.position.y = compacto ? 0.85 : -0.15;
+    root.rotation.y = -0.2 + Math.sin(t * 0.25) * 0.12;
+    if (esFranjaMovil) {
+      root.position.set(0, -0.05, 0);
+      root.scale.setScalar(0.95);
+    } else {
+      // Mitad derecha del lienzo, libre del panel de texto izquierdo (55%)
+      root.position.set(3.45, -0.05, 0);
+      root.scale.setScalar(0.96);
+    }
 
     for (let i = 0; i < total; i++) {
       const w = windows[i];
       dummy.position.set(w.x, w.y, w.z);
       dummy.rotation.set(0, w.rotY, 0);
 
-      // Onda de encendido de pisos + pulso individual orgánico por ventana
-      const floorWave = 0.5 + 0.5 * Math.sin(t * 1.15 - w.floor * 0.45);
-      const roomPulse = 0.5 + 0.5 * Math.sin(t * 0.7 + w.seed);
-      const lit = Math.max(0, Math.min(1, roomPulse * 0.72 + floorWave * 0.48 - 0.28));
-      const litSharp = lit * lit;
+      // Ola luminosa que sube piso por piso + pulso individual; al menos la mitad siempre encendida
+      const floorWave = 0.5 + 0.5 * Math.sin(t * 1.45 - w.floor * 0.55);
+      const roomPulse = 0.5 + 0.5 * Math.sin(t * 0.8 + w.seed);
+      const lit = Math.min(1, Math.max(0, 0.34 + roomPulse * 0.44 + floorWave * 0.44));
+      const litBright = lit > 0.52 ? 0.55 + (lit - 0.52) * 0.94 : lit * 0.72;
 
-      dummy.scale.setScalar(0.85 + 0.22 * litSharp);
+      dummy.scale.setScalar(0.92 + 0.24 * litBright);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 
-      if (w.isConduit && floorWave > 0.72) {
+      if (w.isConduit && floorWave > 0.76) {
         tmpColor.copy(colCyan);
-      } else if (w.seed % 5 < 1.2) {
-        tmpColor.copy(colDim).lerp(colCrimson, litSharp);
+      } else if (w.isRose) {
+        tmpColor.copy(colDim).lerp(colRose, litBright);
       } else {
-        tmpColor.copy(colDim).lerp(colAmber, litSharp);
+        tmpColor.copy(colDim).lerp(colGold, litBright);
       }
 
       colorAttr.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
-      alphaAttr.setX(i, 0.16 + 0.82 * litSharp);
+      alphaAttr.setX(i, 0.28 + 0.72 * litBright);
     }
 
     mesh.instanceMatrix.needsUpdate = true;
@@ -415,17 +435,24 @@ function construirEscenaFriday(THREE, atlas, compacto) {
 
   function resize(w, h) {
     camera.aspect = w / Math.max(h, 1);
-    const narrow = w < 640;
-    camera.position.z = narrow ? 12.6 : 10.8;
-    camera.lookAt(narrow ? 0.2 : 1.5, narrow ? 0.9 : 0.4, 0);
+    esFranjaMovil = w <= 700 || h <= 260;
+    if (esFranjaMovil) {
+      camera.position.set(0, 0.15, 9.6);
+      camera.lookAt(0, -0.05, 0);
+    } else {
+      camera.position.set(0, 0.35, 11.2);
+      camera.lookAt(0, 0.05, 0);
+    }
     camera.updateProjectionMatrix();
   }
 
   function dispose() {
     geo.dispose();
     mat.dispose();
-    frameGeo.dispose();
-    frameMat.dispose();
+    mainFrameGeo.dispose();
+    mainFrameMat.dispose();
+    sideFrameGeo.dispose();
+    sideFrameMat.dispose();
   }
 
   return { scene, camera, update, resize, dispose };
@@ -484,6 +511,9 @@ async function iniciarMotorEscenas() {
     if (!inst) return;
     inst.update(t);
     renderer.render(inst.scene, inst.camera);
+    if (activeStage.dataset.sceneReady !== 'true') {
+      activeStage.dataset.sceneReady = 'true';
+    }
   }
 
   function resizeActive() {
@@ -505,7 +535,6 @@ async function iniciarMotorEscenas() {
     activeStage = stage;
     if (activeStage) {
       activeStage.appendChild(canvas);
-      activeStage.dataset.sceneReady = 'true';
       resizeActive();
     } else if (canvas.parentNode) {
       canvas.parentNode.removeChild(canvas);
