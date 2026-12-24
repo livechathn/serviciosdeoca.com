@@ -25,10 +25,13 @@ test('el hero conserva el texto y clases de la portada histórica sin los CTA re
   assert.doesNotMatch(hero, /<a\b|hero-copy|#budget-contact/);
 });
 
-test('restaura fondo y showcase sin formulario apagado ni precios', () => {
+test('restaura fondo y showcase sin formulario apagado, sin precios y sin fotos en portada', () => {
   const home = load('index.html');
   assert.match(home, /<div class="oca-solar" aria-hidden="true"><canvas class="oca-glyph-fireball">/);
-  for (const asset of ['sophie-oca-fireball-v2.js', 'sophie-oca-rain-v1.css', 'CODEX-oca-aria-v1.css', 'sophie-monochrome-v1.css', 'sophie-eleven-v1.css', 'aria-showcase/showcase.css', 'aria-showcase/presence.js', 'sophie-ouija-mvp-v01.webp']) assert.ok(home.includes(asset), asset);
+  for (const asset of ['sophie-oca-fireball-v2.js', 'sophie-oca-rain-v1.css', 'CODEX-oca-aria-v1.css', 'sophie-monochrome-v1.css', 'sophie-eleven-v1.css', 'aria-showcase/showcase.css', 'aria-showcase/presence.js', 'oca-escenas/escenas.css', 'oca-escenas/motor.js']) assert.ok(home.includes(asset), asset);
+  assert.doesNotMatch(home, /sophie-eleven-01-trono-frio\.png|sophie-ouija-mvp-v01\.webp/);
+  assert.match(home, /data-oca-scene="aris"/);
+  assert.match(home, /data-oca-scene="friday"/);
   assert.match(home, /id="aria-showcase"/);
   assert.doesNotMatch(home, /<form\b|#budget-contact|contact\.(?:css|js)|package-offers|<style\b|\bstyle=/i);
   assert.match(home, /script-src 'self'/);
@@ -42,14 +45,20 @@ test('el pie no promociona páginas despublicadas ni el demo FRIDAY', () => {
   assert.doesNotMatch(footer, /<a\b/);
 });
 
-test('el fondo limita trabajo en móvil y permite congelar ambos lienzos', () => {
+test('el fondo limita trabajo en móvil y permite congelar todos los lienzos', () => {
   const home = load('index.html');
   const vortex = load('assets/sophie-oca-fireball-v2.js');
   const presence = load('assets/aria-showcase/presence.js');
+  const motor = load('assets/oca-escenas/motor.js');
   assert.match(home, /<button class="oca-motion"[^>]*aria-pressed="false"/);
   assert.match(vortex, /compact\.matches \? 300 : particles\.length/);
   assert.match(vortex, /1000 \/ \(compact\.matches \? 30 : 60\)/);
-  for (const script of [vortex, presence]) {
+  assert.match(motor, /\.\.\/vendor\/three-0\.160\.1\.module\.mjs/);
+  assert.doesNotMatch(motor, /https?:\/\//i);
+  assert.match(motor, /IntersectionObserver/);
+  assert.match(motor, /new THREE\.WebGLRenderer/);
+  assert.equal((motor.match(/new THREE\.WebGLRenderer/g) || []).length, 1, 'Un solo motor WebGLRenderer compartido');
+  for (const script of [vortex, presence, motor]) {
     assert.match(script, /prefers-reduced-motion: reduce/);
     assert.match(script, /oca-motion-change/);
   }

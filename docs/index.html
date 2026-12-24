@@ -15,8 +15,10 @@
   <link rel="stylesheet" href="assets/sophie-oca-rain-v1.css">
   <link rel="stylesheet" href="assets/aria-showcase/showcase.css">
   <link rel="stylesheet" href="assets/sophie-oca-restoration.css">
+  <link rel="stylesheet" href="assets/oca-escenas/escenas.css">
   <script defer src="assets/sophie-oca-fireball-v2.js"></script>
   <script defer src="assets/aria-showcase/presence.js"></script>
+  <script type="module" src="assets/oca-escenas/motor.js"></script>
 
 <meta property="og:image" content="https://serviciosdeoca.com/assets/og-image.jpg">
 <meta property="og:image:alt" content="Servicios de Oca — Automatización e inteligencia artificial.">
@@ -54,14 +56,50 @@
     </section>
     <section class="aria-showcase eleven-intro" id="aria-showcase" aria-labelledby="aria-showcase-title"><div class="aria-showcase-entity"><canvas class="presence-canvas" role="img" aria-label="Entidad ARIA animada: una piel de caracteres rojos y violetas que respira"></canvas></div><div class="eleven-copy"><p class="eleven-label">ARIA / Showcase interactivo</p><h2 id="aria-showcase-title">Una presencia.<br>Su punto de partida.</h2><p>Una entidad de caracteres que respira, gira y toma forma. Explore la experiencia de nuestra ARIA antes de imaginar la suya.</p><p>Este es nuestro showcase, no una cuenta de acceso a un sistema del cliente.</p></div></section>
     <section class="eleven-intro" aria-labelledby="oca-aris-art">
-      <div class="eleven-copy"><p class="eleven-label">ARIS / Dirección visual</p><h2 id="oca-aris-art">Una presencia propia.</h2><p>Eleven representa la dirección visual de ARIS. La ilustración es arte conceptual.</p></div>
-      <img src="assets/sophie-eleven-01-trono-frio.png" alt="Eleven en su trono de fuego blanco frío, rodeada de terminales flotantes y su hada violeta" width="1672" height="941" loading="lazy">
+      <div class="eleven-copy"><p class="eleven-label">ARIS / Flujo de operación</p><h2 id="oca-aris-art">Una presencia propia.</h2><p>ARIS ordena entradas, documentos y pasos de operación en un flujo continuo con revisión humana.</p></div>
+      <div class="oca-scene-stage" data-oca-scene="aris" role="img" aria-label="Escena de glifos ARIS: una presencia ordenando símbolos en un flujo continuo">
+        <div class="oca-scene-fallback" aria-hidden="true">
+          <div class="aris-fallback-grid">
+            <div class="aris-fallback-orb">λ</div>
+            <div class="aris-fallback-lanes">
+              <div class="aris-fallback-lane"><span>01 {}</span><span>→</span><span>◇</span></div>
+              <div class="aris-fallback-lane"><span>λ &lt;&gt;</span><span>→</span><span>:=</span></div>
+              <div class="aris-fallback-lane"><span>+* /</span><span>→</span><span>⇢</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
     <section class="mvp-news" id="noticias" aria-labelledby="mvp-news-title">
         <p class="news-eyebrow">Noticias / FRIDAY · V1.0 MVP</p>
         <article class="mvp-news-card">
             <div class="mvp-news-art" aria-hidden="true">
-                <img src="assets/sophie-ouija-mvp-v01.webp" alt="" width="1672" height="941" loading="lazy">
+                <div class="oca-scene-stage oca-scene-friday" data-oca-scene="friday">
+                  <div class="oca-scene-fallback">
+                    <div class="friday-fallback-skyline">
+                      <div class="friday-tower friday-tower-side">
+                        <span class="friday-win">▦</span><span class="friday-win lit">0</span><span class="friday-win">1</span><span class="friday-win">λ</span>
+                        <span class="friday-win lit">{</span><span class="friday-win">}</span><span class="friday-win hot">▦</span><span class="friday-win">:</span>
+                        <span class="friday-win">0</span><span class="friday-win">1</span><span class="friday-win lit">=</span><span class="friday-win">+</span>
+                        <span class="friday-win hot">λ</span><span class="friday-win">▦</span><span class="friday-win">0</span><span class="friday-win lit">1</span>
+                      </div>
+                      <div class="friday-tower friday-tower-main">
+                        <span class="friday-win">▦</span><span class="friday-win lit">λ</span><span class="friday-win">0</span><span class="friday-win lit">1</span><span class="friday-win">{</span>
+                        <span class="friday-win hot">▦</span><span class="friday-win">:</span><span class="friday-win lit">◇</span><span class="friday-win">=</span><span class="friday-win">1</span>
+                        <span class="friday-win">0</span><span class="friday-win lit">▦</span><span class="friday-win hot">+</span><span class="friday-win">λ</span><span class="friday-win lit">}</span>
+                        <span class="friday-win lit">1</span><span class="friday-win">0</span><span class="friday-win">▦</span><span class="friday-win lit">:</span><span class="friday-win">0</span>
+                        <span class="friday-win">λ</span><span class="friday-win hot">▦</span><span class="friday-win lit">0</span><span class="friday-win">1</span><span class="friday-win">▦</span>
+                        <span class="friday-win lit">=</span><span class="friday-win">1</span><span class="friday-win">λ</span><span class="friday-win hot">▦</span><span class="friday-win lit">0</span>
+                      </div>
+                      <div class="friday-tower friday-tower-side">
+                        <span class="friday-win lit">1</span><span class="friday-win">0</span><span class="friday-win">▦</span><span class="friday-win">λ</span>
+                        <span class="friday-win">:</span><span class="friday-win hot">▦</span><span class="friday-win lit">=</span><span class="friday-win">0</span>
+                        <span class="friday-win lit">λ</span><span class="friday-win">1</span><span class="friday-win">0</span><span class="friday-win lit">▦</span>
+                        <span class="friday-win">0</span><span class="friday-win">▦</span><span class="friday-win hot">1</span><span class="friday-win">:</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
             </div>
             <div class="mvp-news-copy">
                 <time datetime="2026-10-05T20:50:00-06:00">5 de octubre de 2026 · 8:50 p. m. · Honduras</time>
